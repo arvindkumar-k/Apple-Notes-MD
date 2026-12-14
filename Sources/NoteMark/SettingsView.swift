@@ -80,7 +80,7 @@ struct SettingsView: View {
         Form {
             Section {
                 PermissionRow(title: "Accessibility", granted: model.accessibility,
-                              detail: "Required. Lets NoteMark read the marker you type and press Notes' own Format menu items. Outside Notes it only listens for ⌥⌘M.",
+                              detail: "Required. Lets NoteMark read the marker you type and press Notes' own Format menu items. On macOS 27 and later this is under System & App Protection Override: choose Choose Apps and add Notes only. Restart NoteMark after granting it.",
                               action: { AX.requestTrust(); Permissions.openAccessibilitySettings() })
                 PermissionRow(title: "Automation › Notes", granted: nil,
                               detail: "Asked the first time you search or use templates. Lets NoteMark list your notes and open them.",

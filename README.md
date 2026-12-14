@@ -8,7 +8,10 @@ Free, no account, no analytics. Your notes are never copied or sent anywhere.
 
 1. Open `NoteMark-<version>.dmg` and drag **NoteMark** to **Applications**.
 2. Open NoteMark from Applications. A `#` icon appears in the menu bar.
-3. When asked, turn on NoteMark under **System Settings › Privacy & Security › Accessibility**.
+3. Give NoteMark access to Notes:
+   - **macOS 26 and earlier:** turn on NoteMark under **System Settings › Privacy & Security › Accessibility**.
+   - **macOS 27 and later:** open **System Settings › Privacy & Security › System & App Protection Override**, add NoteMark, click **Choose Apps**, add **Notes** only and set it to **Always**. Don't choose "Override System Protections"; NoteMark only needs Notes.
+   Then quit NoteMark from its menu bar icon and open it again.
 4. Open Notes and start typing.
 
 If macOS says the app can't be opened because it's from an unidentified developer, right-click NoteMark in Applications and choose **Open** once (this only happens with builds that aren't notarized).
@@ -47,7 +50,7 @@ The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, se
 
 | Permission | Why |
 | --- | --- |
-| Accessibility (required) | Read the marker you just typed and press Notes' Format menu items. Outside Notes, NoteMark only reacts to ⌥⌘M. |
+| Accessibility (required; on macOS 27 it is "System & App Protection Override › Choose Apps › Notes") | Read the marker you just typed and press Notes' Format menu items. Outside Notes, NoteMark only reacts to ⌥⌘M. |
 | Automation › Notes | Asked the first time you search or use a template, to list notes and open the one you pick. |
 | Full Disk Access (optional) | Only for backlinks: NoteMark opens Notes' database read-only. Everything else works without it. |
 

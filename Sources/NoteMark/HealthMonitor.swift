@@ -30,7 +30,7 @@ final class HealthMonitor {
     func check() {
         var found: [String] = []
         if !Permissions.accessibility {
-            found.append("Accessibility permission is off. Turn on NoteMark in System Settings › Privacy & Security › Accessibility.")
+            found.append("NoteMark can't control Notes. Allow it in Privacy & Security › Accessibility (on macOS 27: System & App Protection Override › Choose Apps › Notes), then reopen NoteMark.")
         } else if !MarkdownController.shared.monitor.isRunning, Prefs.enabled {
             if !MarkdownController.shared.start() {
                 found.append("NoteMark couldn't watch the keyboard. Try quitting and reopening it.")
