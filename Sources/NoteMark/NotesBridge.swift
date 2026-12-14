@@ -441,11 +441,15 @@ final class NotesBridge {
             AXUIElementCopyActionNames(dot, &actions)
             let names = (actions as? [String]) ?? []
             Log.write("highlight: colour button actions: \(names.joined(separator: ", "))")
-            if names.contains(kAXShowMenuAction as String) {
-                AXUIElementPerformAction(dot, kAXShowMenuAction as CFString)
-            } else {
-                AX.press(dot)
-            }
+            // Notes opens the colour menu inside the press handler and doesn't answer
+            // until the menu closes, so a normal press blocks for seconds and the menu
+            // is gone by the time it returns. A short timeout lets the press return
+            // while the menu is still open.
+            AXUIElementSetMessagingTimeout(dot, 0.2)
+            let pressResult = AXUIElementPerformAction(dot, (names.contains(kAXShowMenuAction as String)
+                                                             ? kAXShowMenuAction : kAXPressAction) as CFString)
+            AXUIElementSetMessagingTimeout(dot, 0)
+            Log.write("highlight: pressed the colour button (result \(pressResult.rawValue))")
             let colourNames = Set(HighlightColor.allCases.map { $0.rawValue.lowercased() })
             func isColourItem(_ el: AXUIElement) -> Bool {
                 guard let role = AX.role(el), Self.pressableRoles.contains(role) || role == "AXStaticText" else { return false }
@@ -454,8 +458,8 @@ final class NotesBridge {
             }
             var items: [AXUIElement] = []
             var roots: [AXUIElement] = []
-            for _ in 0..<15 {
-                try? await Task.sleep(nanoseconds: 100_000_000)
+            for _ in 0..<12 {
+                try? await Task.sleep(nanoseconds: 60_000_000)
                 roots = AX.children(dot).filter { AX.role($0) == (kAXMenuRole as String) }
                 roots += AX.children(app).filter { el in
                     let role = AX.role(el)
