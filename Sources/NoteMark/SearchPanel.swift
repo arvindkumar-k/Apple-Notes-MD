@@ -1,0 +1,351 @@
+import AppKit
+import SwiftUI
+import NoteMarkCore
+
+struct ResultRow: Identifiable, Equatable {
+    enum Kind: Equatable { case note, folder, tag, command(String) }
+
+    let id: String      // Notes note or folder id, "#tag", or "cmd:…"
+    let title: String
+    let snippets: [SearchSnippet]
+    var kind: Kind = .note
+    var subtitle: String = ""
+
+    var symbol: String {
+        switch kind {
+        case .note: return "note.text"
+        case .folder: return "folder"
+        case .tag: return "number"
+        case .command: return "command"
+        }
+    }
+}
+
+@MainActor
+final class SearchModel: ObservableObject {
+    enum Mode { case search, backlinks, palette }
+
+    @Published var mode: Mode = .search
+    @Published var query = ""
+    @Published var rows: [ResultRow] = []
+    @Published var selected = 0
+    @Published var heading = ""
+    @Published var message: String?
+    @Published var showFullDiskButton = false
+    @Published var loading = false
+
+    var onOpen: ((ResultRow) -> Void)?
+    var onClose: (() -> Void)?
+    var onQueryChange: (() -> Void)?
+}
+
+/// Search (⌘S in Notes, ⌥⌘M anywhere) and backlinks (⌘R in Notes).
+@MainActor
+final class SearchPanel: NSObject, NSWindowDelegate {
+    static let shared = SearchPanel()
+
+    let model = SearchModel()
+    private var backlinkRows: [ResultRow] = []
+    private lazy var panel: FloatingPanel = {
+        let p = FloatingPanel(rect: NSRect(x: 0, y: 0, width: 640, height: 440), allowsKey: true)
+        p.level = .floating
+        p.contentView = NSHostingView(rootView: SearchView(model: model))
+        p.delegate = self
+        return p
+    }()
+
+    var isVisible: Bool { panel.isVisible }
+
+    private override init() {
+        super.init()
+        model.onOpen = { [weak self] row in self?.open(row) }
+        model.onClose = { [weak self] in self?.hide() }
+        model.onQueryChange = { [weak self] in self?.filter() }
+    }
+
+    private func present() {
+        let mouse = NSEvent.mouseLocation
+        let vis = NSScreen.containing(mouse)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = panel.frame.size
+        let origin = NSPoint(x: vis.midX - size.width / 2, y: vis.minY + vis.height * 0.62 - size.height / 2)
+        panel.setFrameOrigin(origin)
+        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
+    }
+
+    func hide() {
+        panel.orderOut(nil)
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        hide()
+    }
+
+    // MARK: Search
+
+    func showSearch() {
+        model.mode = .search
+        model.heading = "Search Notes"
+        model.message = nil
+        model.showFullDiskButton = false
+        model.selected = 0
+        filter()
+        present()
+        model.loading = NotesLibrary.shared.cachedNotes.isEmpty
+        NotesLibrary.shared.refreshIndex { [weak self] notes, error in
+            guard let self else { return }
+            self.model.loading = false
+            if notes.isEmpty, error != nil {
+                self.model.message = "NoteMark couldn't read your notes. Allow it under System Settings › Privacy & Security › Automation › NoteMark › Notes."
+            }
+            if self.model.mode == .search { self.filter() }
+        }
+    }
+
+    private func filter() {
+        switch model.mode {
+        case .search:
+            let hits = NoteSearch.search(NotesLibrary.shared.cachedNotes, query: model.query)
+            model.rows = hits.prefix(200).map { ResultRow(id: $0.note.id, title: $0.note.title, snippets: $0.snippets) }
+        case .palette:
+            model.rows = paletteRows()
+        case .backlinks:
+            let q = model.query.lowercased()
+            model.rows = q.isEmpty ? backlinkRows : backlinkRows.filter { $0.title.lowercased().contains(q) }
+        }
+        model.selected = min(model.selected, max(model.rows.count - 1, 0))
+    }
+
+    // MARK: Jump palette (⌘J)
+
+    private var folders: [NoteRecord] = []
+
+    func showPalette() {
+        model.mode = .palette
+        model.query = ""
+        model.heading = ""
+        model.message = nil
+        model.showFullDiskButton = false
+        model.selected = 0
+        filter()
+        present()
+        NotesLibrary.shared.refreshFolders { [weak self] f in
+            self?.folders = f
+            if self?.model.mode == .palette { self?.filter() }
+        }
+        NotesLibrary.shared.refreshIndex { [weak self] _, _ in
+            if self?.model.mode == .palette { self?.filter() }
+        }
+    }
+
+    private func paletteRows() -> [ResultRow] {
+        let q = model.query
+        let notes = NotesLibrary.shared.cachedNotes
+        let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var rows: [(Int, Int, ResultRow)] = [] // (score, group order, row)
+
+        let recents = Prefs.recentNoteIDs.compactMap { byID[$0] }
+        let recentIDs = Set(recents.map(\.id))
+        for (i, n) in recents.enumerated() {
+            let s = Palette.score(n.title, query: q)
+            if s > 0 { rows.append((s * 10 + 5, i, ResultRow(id: n.id, title: n.title, snippets: [], subtitle: "Recent"))) }
+        }
+        if !q.isEmpty {
+            for n in notes where !recentIDs.contains(n.id) {
+                let s = Palette.score(n.title, query: q)
+                if s > 0 { rows.append((s * 10, 100, ResultRow(id: n.id, title: n.title, snippets: [], subtitle: "Note"))) }
+            }
+        }
+        for f in folders {
+            let s = Palette.score(f.title, query: q)
+            if s > 0 { rows.append((s * 10 + (q.isEmpty ? 0 : 1), 200, ResultRow(id: f.id, title: f.title, snippets: [], kind: .folder, subtitle: "Folder"))) }
+        }
+        for t in Palette.tags(in: notes).prefix(50) {
+            let s = Palette.score(t.tag, query: q.hasPrefix("#") ? String(q.dropFirst()) : q)
+            if s > 0 { rows.append((s * 10 + (q.hasPrefix("#") ? 8 : 0), 300, ResultRow(id: "#" + t.tag, title: "#" + t.tag, snippets: [], kind: .tag, subtitle: "\(t.count) notes"))) }
+        }
+        let commands: [(String, String)] = [("search", "Search Notes"), ("backlinks", "Show Backlinks"), ("settings", "NoteMark Settings"), ("cheatsheet", "Markdown Cheat Sheet")]
+        for c in commands {
+            let s = Palette.score(c.1, query: q)
+            if s > 0 { rows.append((s * 10 - 1, 400, ResultRow(id: "cmd:" + c.0, title: c.1, snippets: [], kind: .command(c.0), subtitle: "Command"))) }
+        }
+        let sorted = q.isEmpty ? rows.sorted { $0.1 < $1.1 } : rows.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 > $1.0 }
+        return sorted.prefix(150).map { $0.2 }
+    }
+
+    static func remember(noteID: String) {
+        Prefs.recentNoteIDs = [noteID] + Prefs.recentNoteIDs.filter { $0 != noteID }
+    }
+
+    // MARK: Backlinks
+
+    func showBacklinks() {
+        model.mode = .backlinks
+        model.query = ""
+        model.rows = []
+        backlinkRows = []
+        model.heading = "Backlinks"
+        model.message = nil
+        model.showFullDiskButton = false
+        model.loading = true
+        present()
+
+        guard BacklinkStore.hasFullDiskAccess else {
+            model.loading = false
+            model.message = "Backlinks read the Notes database, which needs Full Disk Access for NoteMark. Everything else works without it."
+            model.showFullDiskButton = true
+            return
+        }
+        Task { @MainActor in
+            guard let id = await NotesLibrary.shared.currentNoteID(), let pk = Backlinks.primaryKey(fromNoteID: id) else {
+                model.loading = false
+                model.message = "Open a note in Notes first."
+                return
+            }
+            let result = await Task.detached { () -> Result<(title: String, links: [BacklinkStore.Link]), Error> in
+                Result { try BacklinkStore.backlinks(toPrimaryKey: pk) }
+            }.value
+            model.loading = false
+            switch result {
+            case .success(let r):
+                model.heading = "Notes linking to “\(r.title)”"
+                backlinkRows = r.links.compactMap { link in
+                    Backlinks.noteID(sibling: id, primaryKey: link.primaryKey).map { ResultRow(id: $0, title: link.title, snippets: []) }
+                }
+                if backlinkRows.isEmpty { model.message = "No notes link to this note yet." }
+                filter()
+            case .failure(let error):
+                model.message = error.localizedDescription
+            }
+        }
+    }
+
+    private func open(_ row: ResultRow) {
+        switch row.kind {
+        case .note:
+            hide()
+            Self.remember(noteID: row.id)
+            NotesLibrary.shared.show(noteID: row.id)
+        case .folder:
+            hide()
+            NotesLibrary.shared.show(folderID: row.id)
+        case .tag:
+            model.mode = .search
+            model.heading = "Search Notes"
+            model.query = row.title
+            filter()
+        case .command(let c):
+            hide()
+            switch c {
+            case "search": showSearch()
+            case "backlinks": showBacklinks()
+            case "settings": NoteMarkMain.delegate?.openSettings(.general)
+            case "cheatsheet": NoteMarkMain.delegate?.openSettings(.cheatSheet)
+            default: break
+            }
+        }
+    }
+}
+
+struct SearchView: View {
+    @ObservedObject var model: SearchModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Image(systemName: model.mode == .search ? "magnifyingglass" : model.mode == .palette ? "arrow.right.circle" : "arrow.uturn.backward")
+                    .foregroundStyle(.secondary)
+                TextField(model.mode == .search ? "Search every note…" : model.mode == .palette ? "Jump to a note, folder, #tag or command…" : "Filter backlinks…", text: $model.query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 20))
+                    .focused($focused)
+                    .onSubmit { openSelected() }
+                    .onChange(of: model.query) { _, _ in model.onQueryChange?() }
+                if model.loading { ProgressView().controlSize(.small) }
+            }
+            .padding(16)
+            Divider()
+            if !model.heading.isEmpty && model.mode == .backlinks {
+                Text(model.heading).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 10)
+            }
+            if let message = model.message {
+                VStack(spacing: 10) {
+                    Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    if model.showFullDiskButton {
+                        Button("Open Full Disk Access Settings") { Permissions.openFullDiskAccessSettings() }
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity)
+            }
+            ScrollViewReader { proxy in
+                List(selection: Binding(get: { model.rows.indices.contains(model.selected) ? model.rows[model.selected].id : nil },
+                                        set: { id in if let i = model.rows.firstIndex(where: { $0.id == id }) { model.selected = i } })) {
+                    ForEach(model.rows) { row in
+                        RowView(row: row)
+                            .tag(row.id)
+                            .id(row.id)
+                            .contentShape(Rectangle())
+                            .onTapGesture(count: 2) { model.onOpen?(row) }
+                    }
+                }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .onChange(of: model.selected) { _, i in
+                    if model.rows.indices.contains(i) { proxy.scrollTo(model.rows[i].id) }
+                }
+            }
+            HStack {
+                Text(model.mode == .search ? "\(model.rows.count) notes" : model.mode == .palette ? "\(model.rows.count) results" : "\(model.rows.count) backlinks")
+                Spacer()
+                Text("↩ open   ↑↓ move   esc close")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16).padding(.vertical, 8)
+        }
+        .frame(width: 640, height: 440)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.1)))
+        .onAppear { focused = true }
+        .onKeyPress(.downArrow) { model.selected = min(model.selected + 1, max(model.rows.count - 1, 0)); return .handled }
+        .onKeyPress(.upArrow) { model.selected = max(model.selected - 1, 0); return .handled }
+        .onKeyPress(.escape) { model.onClose?(); return .handled }
+        .onExitCommand { model.onClose?() }
+    }
+
+    private func openSelected() {
+        guard model.rows.indices.contains(model.selected) else { return }
+        model.onOpen?(model.rows[model.selected])
+    }
+}
+
+private struct RowView: View {
+    let row: ResultRow
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Image(systemName: row.symbol).foregroundStyle(.secondary).frame(width: 16)
+                Text(row.title.isEmpty ? "Untitled" : row.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Spacer()
+                if !row.subtitle.isEmpty { Text(row.subtitle).font(.caption).foregroundStyle(.secondary) }
+            }
+            ForEach(row.snippets, id: \.self) { s in
+                Text(highlighted(s)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func highlighted(_ s: SearchSnippet) -> AttributedString {
+        let ns = NSMutableAttributedString(string: s.text)
+        for r in s.matches where r.upperBound <= ns.length {
+            ns.addAttribute(.backgroundColor, value: NSColor.systemYellow.withAlphaComponent(0.45), range: r)
+            ns.addAttribute(.foregroundColor, value: NSColor.labelColor, range: r)
+        }
+        return (try? AttributedString(ns, including: \.appKit)) ?? AttributedString(s.text)
+    }
+}

@@ -1,0 +1,402 @@
+import AppKit
+import ApplicationServices
+import NoteMarkCore
+
+/// A Notes menu command, found by its keyboard shortcut (works in every
+/// language and keyboard layout) or, failing that, by its English title.
+struct NotesCommand: Hashable {
+    let name: String
+    /// Shortcut character as Notes shows it in its menu, e.g. "T".
+    let key: String?
+    /// AXMenuItemCmdModifiers bit mask: 0 = ⌘, 1 = ⇧⌘, 2 = ⌥⌘.
+    let modifiers: Int
+    let titles: [String]
+    /// When set, the item must sit in a submenu with one of these titles.
+    let parentTitles: [String]
+
+    init(_ name: String, key: String?, modifiers: Int = 0, titles: [String], parentTitles: [String] = []) {
+        self.name = name
+        self.key = key
+        self.modifiers = modifiers
+        self.titles = titles
+        self.parentTitles = parentTitles
+    }
+
+    static let title = NotesCommand("Title", key: "T", modifiers: 1, titles: ["Title"])
+    static let heading = NotesCommand("Heading", key: "H", modifiers: 1, titles: ["Heading"])
+    static let subheading = NotesCommand("Subheading", key: "J", modifiers: 1, titles: ["Subheading"])
+    static let body = NotesCommand("Body", key: "B", modifiers: 1, titles: ["Body"])
+    static let monostyled = NotesCommand("Monostyled", key: "M", modifiers: 1, titles: ["Monostyled"])
+    static let bulleted = NotesCommand("Bulleted List", key: "7", modifiers: 1, titles: ["Bulleted List"])
+    static let dashed = NotesCommand("Dashed List", key: "8", modifiers: 1, titles: ["Dashed List"])
+    static let numbered = NotesCommand("Numbered List", key: "9", modifiers: 1, titles: ["Numbered List"])
+    static let checklist = NotesCommand("Checklist", key: "L", modifiers: 1, titles: ["Checklist"])
+    static let markChecked = NotesCommand("Mark as Checked", key: "U", modifiers: 1, titles: ["Mark as Checked", "Check Item"])
+    static let blockQuote = NotesCommand("Block Quote", key: "'", modifiers: 0, titles: ["Block Quote", "Increase Quote Level", "Quote"])
+    static let table = NotesCommand("Table", key: "T", modifiers: 2, titles: ["Table"])
+    static let bold = NotesCommand("Bold", key: "B", modifiers: 0, titles: ["Bold"])
+    static let italic = NotesCommand("Italic", key: "I", modifiers: 0, titles: ["Italic"])
+    static let underline = NotesCommand("Underline", key: "U", modifiers: 0, titles: ["Underline"])
+    static let strikethrough = NotesCommand("Strikethrough", key: nil, titles: ["Strikethrough"])
+    static let addLink = NotesCommand("Add Link", key: "K", modifiers: 0, titles: ["Add Link…", "Add Link...", "Add Link", "Edit Link…"])
+    static let paste = NotesCommand("Paste", key: "V", modifiers: 0, titles: ["Paste"])
+    static let highlight = NotesCommand("Highlight", key: nil, titles: ["Highlight"])
+    static let collapseAll = NotesCommand("Collapse All Sections", key: nil, titles: ["Collapse All Sections"])
+    static let expandAll = NotesCommand("Expand All Sections", key: nil, titles: ["Expand All Sections"])
+    static let emojiAndSymbols = NotesCommand("Emoji & Symbols", key: nil, titles: ["Emoji & Symbols", "Emoji &amp; Symbols"])
+    /// Newer Notes versions (macOS 27) have these natively.
+    static let insertDivider = NotesCommand("Insert Divider Line", key: nil, titles: ["Insert Divider Line", "Insert Divider"])
+    static let pasteAsMarkdown = NotesCommand("Paste as Markdown", key: nil, titles: ["Paste as Markdown"])
+
+    static func highlightColor(_ color: HighlightColor) -> NotesCommand {
+        NotesCommand("Highlight \(color.rawValue)", key: nil, titles: [color.rawValue], parentTitles: ["Highlight"])
+    }
+
+    static func block(_ f: BlockFormat) -> NotesCommand {
+        switch f {
+        case .title: return .title
+        case .heading: return .heading
+        case .subheading: return .subheading
+        case .body: return .body
+        case .checklist: return .checklist
+        case .monostyled: return .monostyled
+        case .blockQuote: return .blockQuote
+        case .bulletedList: return .bulleted
+        case .dashedList: return .dashed
+        case .numberedList: return .numbered
+        case .table: return .table
+        }
+    }
+
+    static func inline(_ s: InlineStyle) -> NotesCommand {
+        switch s {
+        case .bold: return .bold
+        case .italic: return .italic
+        case .strikethrough: return .strikethrough
+        case .highlight: return .highlight
+        }
+    }
+
+    static let allKnown: [NotesCommand] = [.title, .heading, .subheading, .body, .monostyled, .bulleted, .dashed, .numbered,
+                                           .checklist, .markChecked, .blockQuote, .table, .bold, .italic, .underline,
+                                           .strikethrough, .addLink, .paste, .highlight, .insertDivider, .pasteAsMarkdown]
+
+    /// Commands checked by the health monitor.
+    static let essential: [NotesCommand] = [.title, .heading, .subheading, .body, .checklist, .monostyled, .bold, .italic]
+}
+
+enum HighlightColor: String, CaseIterable {
+    case purple = "Purple", pink = "Pink", orange = "Orange", mint = "Mint", blue = "Blue"
+
+    var swatch: NSColor {
+        switch self {
+        case .purple: return .systemPurple
+        case .pink: return .systemPink
+        case .orange: return .systemOrange
+        case .mint: return .systemMint
+        case .blue: return .systemBlue
+        }
+    }
+}
+
+/// The state of the note text view that has keyboard focus.
+struct NoteTextState {
+    let element: AXUIElement
+    let text: NSString
+    let selection: NSRange
+}
+
+/// Everything that talks to the Notes app: reading text, editing it, and
+/// pressing Notes' own menu items so formatting is real Notes formatting.
+@MainActor
+final class NotesBridge {
+    static let shared = NotesBridge()
+    nonisolated static let bundleID = "com.apple.Notes"
+    /// Marks events NoteMark posts itself so the key monitor ignores them.
+    static let syntheticEventTag: Int64 = 0x4E4D_4B21
+
+    private var menuCache: [NotesCommand: AXUIElement] = [:]
+    private var cachedPID: pid_t = 0
+
+    var notesApp: NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Self.bundleID).first
+    }
+
+    var isNotesFrontmost: Bool {
+        NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Self.bundleID
+    }
+
+    private func appElement() -> AXUIElement? {
+        guard let app = notesApp else { return nil }
+        if app.processIdentifier != cachedPID {
+            cachedPID = app.processIdentifier
+            menuCache.removeAll()
+        }
+        return AXUIElementCreateApplication(app.processIdentifier)
+    }
+
+    // MARK: Text
+
+    func focusedElement() -> AXUIElement? {
+        guard let app = appElement() else { return nil }
+        return AX.element(app, kAXFocusedUIElementAttribute as String)
+    }
+
+    /// The note body, if it has keyboard focus.
+    func focusedTextArea() -> AXUIElement? {
+        guard let el = focusedElement(), AX.role(el) == (kAXTextAreaRole as String) else { return nil }
+        return el
+    }
+
+    func textState() -> NoteTextState? {
+        guard let focused = focusedElement() else {
+            Log.write("textState: no focused element in Notes")
+            return nil
+        }
+        guard AX.role(focused) == (kAXTextAreaRole as String) else {
+            Log.write("textState: focused element is \(AX.role(focused) ?? "nil"), not a text area")
+            return nil
+        }
+        guard let el = focusedTextArea(),
+              let value = AX.string(el, kAXValueAttribute as String),
+              let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) else {
+            Log.write("textState: couldn't read the note text or selection")
+            return nil
+        }
+        return NoteTextState(element: el, text: value as NSString, selection: sel)
+    }
+
+    @discardableResult
+    func select(_ range: NSRange, in el: AXUIElement) -> Bool {
+        guard let v = AX.axRange(range) else { return false }
+        return AX.set(el, kAXSelectedTextRangeAttribute as String, v)
+    }
+
+    /// Replaces `range` with `string`, keeping Notes' undo stack intact.
+    @discardableResult
+    func replace(_ range: NSRange, with string: String, in el: AXUIElement) -> Bool {
+        guard select(range, in: el) else { return false }
+        if AX.set(el, kAXSelectedTextAttribute as String, string as CFString) {
+            Log.write("replace \(NSStringFromRange(range)) via AX: ok")
+            return true
+        }
+        Log.write("replace \(NSStringFromRange(range)) via AX failed; using keystrokes")
+        // Fallback: delete with real keystrokes, then type the replacement.
+        select(range, in: el)
+        if range.length > 0 { postKey(51) }
+        if !string.isEmpty { typeText(string) }
+        return true
+    }
+
+    func insert(_ string: String, in el: AXUIElement) {
+        let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) ?? NSRange(location: 0, length: 0)
+        replace(sel, with: string, in: el)
+    }
+
+    func selectedText(in el: AXUIElement) -> String? {
+        AX.string(el, kAXSelectedTextAttribute as String)
+    }
+
+    func bounds(for range: NSRange, in el: AXUIElement) -> NSRect? {
+        AX.bounds(el, for: range)
+    }
+
+    /// Whether the text at `location` uses a monospaced font (a Monostyled block).
+    func isMonospaced(at location: Int, in el: AXUIElement) -> Bool? {
+        guard let param = AX.axRange(NSRange(location: location, length: 1)),
+              let v = AX.parameterized(el, kAXAttributedStringForRangeParameterizedAttribute as String, param),
+              let attr = v as? NSAttributedString, attr.length > 0 else { return nil }
+        let attrs = attr.attributes(at: 0, effectiveRange: nil)
+        let fontKey = kAXFontTextAttribute.takeUnretainedValue() as String
+        let nameKey = kAXFontNameKey.takeUnretainedValue() as String
+        guard let font = attrs[NSAttributedString.Key(fontKey)] as? [String: Any],
+              let name = font[nameKey] as? String else { return nil }
+        let n = name.lowercased()
+        return n.contains("mono") || n.contains("menlo") || n.contains("courier")
+    }
+
+    // MARK: Menu commands
+
+    @discardableResult
+    func press(_ command: NotesCommand) -> Bool {
+        for attempt in 0..<2 {
+            if let item = menuItem(for: command) {
+                if AX.bool(item, kAXEnabledAttribute as String) == false {
+                    Log.write("press \(command.name): menu item is disabled")
+                    return false
+                }
+                if AX.press(item) { Log.write("press \(command.name): ok"); return true }
+            }
+            if attempt == 0 { menuCache.removeAll() }
+        }
+        Log.write("press \(command.name): menu item not found")
+        HealthMonitor.shared.reportFailure(command.name)
+        return false
+    }
+
+    func describeMenuItem(for command: NotesCommand) -> String {
+        guard let item = menuItem(for: command) else { return "NOT FOUND" }
+        let title = AX.string(item, kAXTitleAttribute as String) ?? "?"
+        let key = AX.string(item, kAXMenuItemCmdCharAttribute as String) ?? ""
+        let mods = AX.number(item, kAXMenuItemCmdModifiersAttribute as String) ?? 0
+        let enabled = AX.bool(item, kAXEnabledAttribute as String) ?? false
+        return "found \"\(title)\" key=\(key) mods=\(mods) enabled=\(enabled)"
+    }
+
+    /// Text outline of Notes' menus (two levels deep) for the diagnostics report.
+    func menuDump() -> String {
+        guard let app = appElement(), let bar = AX.element(app, kAXMenuBarAttribute as String) else {
+            return "  (menu bar unreadable)"
+        }
+        var lines: [String] = []
+        func walk(_ el: AXUIElement, depth: Int) {
+            guard depth < 4 else { return }
+            for child in AX.children(el) {
+                let role = AX.role(child)
+                if role == (kAXMenuItemRole as String) || role == (kAXMenuBarItemRole as String) {
+                    let title = AX.string(child, kAXTitleAttribute as String) ?? ""
+                    if !title.isEmpty {
+                        let key = AX.string(child, kAXMenuItemCmdCharAttribute as String) ?? ""
+                        let mods = AX.number(child, kAXMenuItemCmdModifiersAttribute as String) ?? 0
+                        let shortcut = key.isEmpty ? "" : "  [\(key) mods=\(mods)]"
+                        lines.append(String(repeating: "  ", count: depth / 2 + 1) + title + shortcut)
+                    }
+                }
+                walk(child, depth: depth + 1)
+            }
+        }
+        walk(bar, depth: 0)
+        return lines.joined(separator: "\n")
+    }
+
+    func canResolve(_ command: NotesCommand) -> Bool {
+        menuItem(for: command) != nil
+    }
+
+    func invalidateMenuCache() { menuCache.removeAll() }
+
+    private func menuItem(for command: NotesCommand) -> AXUIElement? {
+        if let cached = menuCache[command] { return cached }
+        guard let app = appElement(), let bar = AX.element(app, kAXMenuBarAttribute as String) else { return nil }
+        var byKey: AXUIElement?
+        var byTitle: AXUIElement?
+
+        func visit(_ el: AXUIElement, parentTitle: String?, depth: Int) {
+            guard depth < 6, byKey == nil else { return }
+            for child in AX.children(el) {
+                let role = AX.role(child)
+                if role == (kAXMenuItemRole as String) || role == (kAXMenuBarItemRole as String) {
+                    let title = AX.string(child, kAXTitleAttribute as String) ?? ""
+                    if role == (kAXMenuItemRole as String) {
+                        let parentOK = command.parentTitles.isEmpty || command.parentTitles.contains(parentTitle ?? "")
+                        if parentOK, let key = command.key,
+                           let ch = AX.string(child, kAXMenuItemCmdCharAttribute as String),
+                           ch.caseInsensitiveCompare(key) == .orderedSame,
+                           (AX.number(child, kAXMenuItemCmdModifiersAttribute as String) ?? 0) == command.modifiers {
+                            byKey = child
+                            return
+                        }
+                        if parentOK, byTitle == nil, command.titles.contains(title) {
+                            byTitle = child
+                        }
+                    }
+                    visit(child, parentTitle: title, depth: depth + 1)
+                } else {
+                    // AXMenu container: keep the title of the item that owns it.
+                    visit(child, parentTitle: parentTitle, depth: depth + 1)
+                }
+            }
+        }
+        visit(bar, parentTitle: nil, depth: 0)
+        let found = byKey ?? byTitle
+        if let found { menuCache[command] = found }
+        return found
+    }
+
+    // MARK: Pasteboard
+
+    /// Pastes rich content through Notes' own Paste command and restores the clipboard.
+    func paste(html: String? = nil, rtf: Data? = nil, plain: String, using command: NotesCommand = .paste) {
+        let pb = NSPasteboard.general
+        let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
+            var d: [NSPasteboard.PasteboardType: Data] = [:]
+            for t in item.types { if let data = item.data(forType: t) { d[t] = data } }
+            return d
+        }
+        pb.clearContents()
+        let item = NSPasteboardItem()
+        if let html { item.setString(html, forType: .html) }
+        if let rtf { item.setData(rtf, forType: .rtf) }
+        item.setString(plain, forType: .string)
+        pb.writeObjects([item])
+        if !press(command) && !(command != .paste && press(.paste)) { postKey(9, flags: .maskCommand) }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            pb.clearContents()
+            let items: [NSPasteboardItem] = saved.map { dict in
+                let it = NSPasteboardItem()
+                for (t, d) in dict { it.setData(d, forType: t) }
+                return it
+            }
+            if !items.isEmpty { pb.writeObjects(items) }
+        }
+    }
+
+    // MARK: Synthetic keys (fallback only)
+
+    func postKey(_ keyCode: CGKeyCode, flags: CGEventFlags = []) {
+        guard let pid = notesApp?.processIdentifier else { return }
+        let src = CGEventSource(stateID: .privateState)
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: src, virtualKey: keyCode, keyDown: down) else { continue }
+            e.flags = flags
+            e.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+            e.postToPid(pid)
+        }
+    }
+
+    func typeText(_ s: String) {
+        guard let pid = notesApp?.processIdentifier else { return }
+        let src = CGEventSource(stateID: .privateState)
+        let utf16 = Array(s.utf16)
+        for down in [true, false] {
+            guard let e = CGEvent(keyboardEventSource: src, virtualKey: 0, keyDown: down) else { continue }
+            e.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: utf16)
+            e.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+            e.postToPid(pid)
+        }
+    }
+
+    // MARK: Links
+
+    /// Turns the selected text into a link using Notes' own Add Link sheet.
+    func addLink(url: String, range: NSRange, in el: AXUIElement) async {
+        select(range, in: el)
+        if press(.addLink) {
+            for _ in 0..<10 {
+                try? await Task.sleep(nanoseconds: 80_000_000)
+                if let field = focusedElement(), AX.role(field) == (kAXTextFieldRole as String) {
+                    AX.set(field, kAXValueAttribute as String, url as CFString)
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                    postKey(36) // Return confirms the sheet
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    select(NSRange(location: range.upperBound, length: 0), in: el)
+                    return
+                }
+            }
+            postKey(53) // close whatever opened
+        }
+        // Fallback: paste a rich-text link over the selection.
+        var text = url
+        if let value = AX.string(el, kAXValueAttribute as String) as NSString?, range.upperBound <= value.length {
+            text = value.substring(with: range)
+        }
+        var attrs: [NSAttributedString.Key: Any] = [.link: URL(string: url) as Any]
+        attrs[.font] = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let attributed = NSAttributedString(string: text, attributes: attrs)
+        let rtf = try? attributed.data(from: NSRange(location: 0, length: attributed.length),
+                                       documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        select(range, in: el)
+        paste(rtf: rtf, plain: text)
+    }
+}
