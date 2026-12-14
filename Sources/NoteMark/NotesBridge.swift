@@ -41,6 +41,9 @@ struct NotesCommand: Hashable {
     static let addLink = NotesCommand("Add Link", key: "K", modifiers: 0, titles: ["Add Link…", "Add Link...", "Add Link", "Edit Link…"])
     static let paste = NotesCommand("Paste", key: "V", modifiers: 0, titles: ["Paste"])
     static let highlight = NotesCommand("Highlight", key: nil, titles: ["Highlight"])
+    /// Newer Notes versions (macOS 27) have these natively.
+    static let insertDivider = NotesCommand("Insert Divider Line", key: nil, titles: ["Insert Divider Line", "Insert Divider"])
+    static let pasteAsMarkdown = NotesCommand("Paste as Markdown", key: nil, titles: ["Paste as Markdown"])
 
     static func highlightColor(_ color: HighlightColor) -> NotesCommand {
         NotesCommand("Highlight \(color.rawValue)", key: nil, titles: [color.rawValue], parentTitles: ["Highlight"])
@@ -73,7 +76,7 @@ struct NotesCommand: Hashable {
 
     static let allKnown: [NotesCommand] = [.title, .heading, .subheading, .body, .monostyled, .bulleted, .dashed, .numbered,
                                            .checklist, .markChecked, .blockQuote, .table, .bold, .italic, .underline,
-                                           .strikethrough, .addLink, .paste, .highlight]
+                                           .strikethrough, .addLink, .paste, .highlight, .insertDivider, .pasteAsMarkdown]
 
     /// Commands checked by the health monitor.
     static let essential: [NotesCommand] = [.title, .heading, .subheading, .body, .checklist, .monostyled, .bold, .italic]
@@ -310,7 +313,7 @@ final class NotesBridge {
     // MARK: Pasteboard
 
     /// Pastes rich content through Notes' own Paste command and restores the clipboard.
-    func paste(html: String? = nil, rtf: Data? = nil, plain: String) {
+    func paste(html: String? = nil, rtf: Data? = nil, plain: String, using command: NotesCommand = .paste) {
         let pb = NSPasteboard.general
         let saved: [[NSPasteboard.PasteboardType: Data]] = (pb.pasteboardItems ?? []).map { item in
             var d: [NSPasteboard.PasteboardType: Data] = [:]
@@ -323,7 +326,7 @@ final class NotesBridge {
         if let rtf { item.setData(rtf, forType: .rtf) }
         item.setString(plain, forType: .string)
         pb.writeObjects([item])
-        if !press(.paste) { postKey(9, flags: .maskCommand) }
+        if !press(command) && !(command != .paste && press(.paste)) { postKey(9, flags: .maskCommand) }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
             pb.clearContents()

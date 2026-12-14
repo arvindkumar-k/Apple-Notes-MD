@@ -135,13 +135,28 @@ final class MarkdownController {
             if checked { bridge.press(.markChecked) }
             if format == .monostyled { codeBlockOpen = true }
         case .divider:
-            bridge.replace(markerRange, with: MarkdownRules.dividerText + "\n", in: el)
+            insertDivider(replacing: markerRange, el: el)
         }
+    }
+
+    /// Uses Notes' own divider when it has one, otherwise a line of box-drawing characters.
+    private func insertDivider(replacing range: NSRange, el: AXUIElement) {
+        if bridge.canResolve(.insertDivider) {
+            bridge.replace(range, with: "", in: el)
+            if bridge.press(.insertDivider) { return }
+        }
+        bridge.replace(range, with: MarkdownRules.dividerText + "\n", in: el)
     }
 
     private func applyInline(_ m: InlineMatch, docRange: NSRange, el: AXUIElement) async {
         busy = true
         defer { busy = false }
+        if case .link(let url) = m.kind, bridge.canResolve(.pasteAsMarkdown) {
+            // Let Notes parse the link itself.
+            bridge.replace(docRange, with: "", in: el)
+            bridge.paste(plain: "[\(m.text)](\(url))", using: .pasteAsMarkdown)
+            return
+        }
         bridge.replace(docRange, with: m.text, in: el)
         let inner = NSRange(location: docRange.location, length: (m.text as NSString).length)
         switch m.kind {
@@ -196,7 +211,8 @@ final class MarkdownController {
             bridge.press(.block(format))
             if format == .monostyled { codeBlockOpen = true }
         case .divider:
-            bridge.insert(MarkdownRules.dividerText + "\n", in: el)
+            let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) ?? NSRange(location: slashLocation, length: 0)
+            insertDivider(replacing: NSRange(location: sel.location, length: 0), el: el)
         case .insertDate:
             bridge.insert(MarkdownRules.expandTemplate("{{date}}"), in: el)
         case .insertTime:
