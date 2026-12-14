@@ -59,6 +59,11 @@ enum Prefs {
         get { d.stringArray(forKey: "formatBarItems") ?? allFormatBarItems }
         set { d.set(newValue, forKey: "formatBarItems") }
     }
+    /// Colour used for ==text==, a HighlightColor raw value.
+    static var inlineHighlightColor: String {
+        get { d.string(forKey: "inlineHighlightColor") ?? "Mint" }
+        set { d.set(newValue, forKey: "inlineHighlightColor") }
+    }
     static var templatesFolder: String {
         get { d.string(forKey: "templatesFolder") ?? "Templates" }
         set { d.set(newValue, forKey: "templatesFolder") }

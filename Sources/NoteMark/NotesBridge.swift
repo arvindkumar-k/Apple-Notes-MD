@@ -319,6 +319,104 @@ final class NotesBridge {
         return found
     }
 
+    // MARK: Highlight colours
+
+    /// Roles that can be pressed to pick something.
+    private static let pressableRoles: Set<String> = ["AXButton", "AXMenuButton", "AXPopUpButton", "AXRadioButton",
+                                                      "AXCheckBox", "AXMenuItem", "AXCell"]
+
+    private func label(_ el: AXUIElement) -> String {
+        [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXIdentifierAttribute]
+            .compactMap { AX.string(el, $0 as String) }
+            .joined(separator: " | ")
+    }
+
+    /// Breadth-first search through Notes' windows (and open menus).
+    private func find(in root: AXUIElement, maxNodes: Int = 4000, where match: (AXUIElement) -> Bool) -> AXUIElement? {
+        var queue: [AXUIElement] = [root]
+        var seen = 0
+        while !queue.isEmpty && seen < maxNodes {
+            let el = queue.removeFirst()
+            seen += 1
+            if match(el) { return el }
+            queue.append(contentsOf: AX.children(el))
+        }
+        return nil
+    }
+
+    private func colourElement(_ color: HighlightColor, in root: AXUIElement) -> AXUIElement? {
+        let name = color.rawValue.lowercased()
+        return find(in: root) { el in
+            guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
+            let l = self.label(el).lowercased()
+            return l == name || l.hasPrefix(name + " ") || l.contains(name + " highlight") || l.contains("| " + name)
+        }
+    }
+
+    /// Applies one of Notes' five highlight colours to the selection.
+    /// Notes 4.13 only has a single "Highlight" menu item; the colours live in the
+    /// Aa text-styles popover, so NoteMark opens it and presses the colour there.
+    func applyHighlight(_ color: HighlightColor) async -> Bool {
+        if canResolve(.highlightColor(color)), press(.highlightColor(color)) { return true }
+        guard let app = appElement() else { return false }
+
+        if let el = colourElement(color, in: app) {
+            Log.write("highlight: pressing visible \(color.rawValue) (\(label(el)))")
+            AX.press(el)
+            return true
+        }
+        let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? app
+        let styles = find(in: window) { el in
+            guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
+            let l = self.label(el).lowercased()
+            return l.contains("text style") || l.contains("textstyle") || l == "aa" || l.hasPrefix("format |") || l == "format"
+        }
+        guard let styles else {
+            Log.write("highlight: couldn't find the Aa text-styles button")
+            return false
+        }
+        Log.write("highlight: opening text styles (\(label(styles)))")
+        AX.press(styles)
+        defer { postKey(53) } // close the popover
+        for attempt in 0..<2 {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if let el = colourElement(color, in: app) {
+                Log.write("highlight: pressing \(color.rawValue) (\(label(el)))")
+                AX.press(el)
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                return true
+            }
+            if attempt == 0, let picker = find(in: app, where: { el in
+                guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
+                return self.label(el).lowercased().contains("highlight")
+            }) {
+                Log.write("highlight: opening colour picker (\(label(picker)))")
+                AX.press(picker)
+            }
+        }
+        Log.write("highlight: no \(color.rawValue) control found in the text-styles popover")
+        return false
+    }
+
+    /// Pressable controls in Notes' front window, for the diagnostics report.
+    func controlsDump() -> String {
+        guard let app = appElement() else { return "  (Notes not running)" }
+        var lines: [String] = []
+        var queue: [(AXUIElement, Int)] = [(app, 0)]
+        var seen = 0
+        while !queue.isEmpty && seen < 5000 && lines.count < 250 {
+            let (el, depth) = queue.removeFirst()
+            seen += 1
+            if let role = AX.role(el), Self.pressableRoles.contains(role) || role == "AXPopover" || role == "AXToolbar" {
+                let l = label(el)
+                if role != "AXMenuItem" { lines.append("  \(role) [\(l)] depth \(depth)") }
+            }
+            if AX.role(el) == (kAXMenuBarRole as String) { continue } // menus are dumped separately
+            queue.append(contentsOf: AX.children(el).map { ($0, depth + 1) })
+        }
+        return lines.joined(separator: "\n")
+    }
+
     // MARK: Pasteboard
 
     /// Pastes rich content through Notes' own Paste command and restores the clipboard.

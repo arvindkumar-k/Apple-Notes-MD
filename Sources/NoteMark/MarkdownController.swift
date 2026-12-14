@@ -236,6 +236,12 @@ final class MarkdownController {
         switch m.kind {
         case .style(let style):
             bridge.select(inner, in: el)
+            if style == .highlight {
+                let colour = HighlightColor(rawValue: Prefs.inlineHighlightColor) ?? .mint
+                if !(await bridge.applyHighlight(colour)) { bridge.press(.highlight) }
+                bridge.select(NSRange(location: inner.upperBound, length: 0), in: el)
+                return
+            }
             let cmd = NotesCommand.inline(style)
             let ok = bridge.press(cmd)
             bridge.select(NSRange(location: inner.upperBound, length: 0), in: el)

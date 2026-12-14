@@ -29,6 +29,7 @@ final class SettingsModel: ObservableObject {
     @Published var formatBarItems = Set(Prefs.formatBarItems) {
         didSet { Prefs.formatBarItems = Prefs.allFormatBarItems.filter { formatBarItems.contains($0) } }
     }
+    @Published var inlineHighlight = Prefs.inlineHighlightColor { didSet { Prefs.inlineHighlightColor = inlineHighlight } }
     @Published var accessibility = Permissions.accessibility
     @Published var fullDisk = Permissions.fullDiskAccess
 
@@ -97,6 +98,11 @@ struct SettingsView: View {
                         }
                         .toggleStyle(.button)
                     }
+                }
+            }
+            Section("==Highlight==") {
+                Picker("Colour for ==text==", selection: $model.inlineHighlight) {
+                    ForEach(HighlightColor.allCases, id: \.self) { c in Text(c.rawValue).tag(c.rawValue) }
                 }
             }
             Section("Templates") {

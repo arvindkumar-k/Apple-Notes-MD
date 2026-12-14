@@ -95,12 +95,14 @@ final class FormatBar {
         case .underline: bridge.press(.underline)
         case .strikethrough: bridge.press(.strikethrough)
         case .highlight(let color):
-            if !bridge.press(.highlightColor(color)) {
-                Log.write("highlight: no \(color.rawValue) item in Notes' menus")
-                if !bridge.press(.highlight) {
-                    HealthMonitor.shared.reportFailure("Highlight (needs macOS 15 or later)")
+            let range = selection
+            Task { @MainActor in
+                if !(await bridge.applyHighlight(color)) {
+                    HealthMonitor.shared.reportFailure("Highlight \(color.rawValue)")
                 }
+                bridge.select(NSRange(location: range.upperBound, length: 0), in: element)
             }
+            hide()
         case .link:
             startLink()
         }
