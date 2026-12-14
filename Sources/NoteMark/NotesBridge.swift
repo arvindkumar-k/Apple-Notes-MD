@@ -380,6 +380,7 @@ final class NotesBridge {
     /// menu, presses the highlighter, then closes the popover again.
     func applyHighlight(_ color: HighlightColor) async -> Bool {
         if canResolve(.highlightColor(color)), press(.highlightColor(color)) { return true }
+        if await HighlightShortcuts.run(color) { return true }
         guard let app = appElement() else { return false }
         let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? app
 
@@ -441,15 +442,10 @@ final class NotesBridge {
             AXUIElementCopyActionNames(dot, &actions)
             let names = (actions as? [String]) ?? []
             Log.write("highlight: colour button actions: \(names.joined(separator: ", "))")
-            // Notes opens the colour menu inside the press handler and doesn't answer
-            // until the menu closes, so a normal press blocks for seconds and the menu
-            // is gone by the time it returns. A short timeout lets the press return
-            // while the menu is still open.
-            AXUIElementSetMessagingTimeout(dot, 0.2)
-            let pressResult = AXUIElementPerformAction(dot, (names.contains(kAXShowMenuAction as String)
-                                                             ? kAXShowMenuAction : kAXPressAction) as CFString)
-            AXUIElementSetMessagingTimeout(dot, 0)
-            Log.write("highlight: pressed the colour button (result \(pressResult.rawValue))")
+            // Notes' colour dot exposes no accessibility actions (AXPress fails with
+            // -25200), so open its menu with a real click at the dot's position.
+            let clicked = click(dot)
+            Log.write("highlight: clicked the colour button: \(clicked)")
             let colourNames = Set(HighlightColor.allCases.map { $0.rawValue.lowercased() })
             func isColourItem(_ el: AXUIElement) -> Bool {
                 guard let role = AX.role(el), Self.pressableRoles.contains(role) || role == "AXStaticText" else { return false }
@@ -510,6 +506,29 @@ final class NotesBridge {
         try? await Task.sleep(nanoseconds: 150_000_000)
         await closePopover()
         return picked
+    }
+
+    /// Clicks the centre of an element with a real mouse event, then puts the pointer back.
+    private func click(_ el: AXUIElement) -> Bool {
+        guard let pv = AX.copy(el, kAXPositionAttribute as String), let sv = AX.copy(el, kAXSizeAttribute as String),
+              CFGetTypeID(pv) == AXValueGetTypeID(), CFGetTypeID(sv) == AXValueGetTypeID() else { return false }
+        var pos = CGPoint.zero, size = CGSize.zero
+        AXValueGetValue(pv as! AXValue, .cgPoint, &pos)
+        AXValueGetValue(sv as! AXValue, .cgSize, &size)
+        guard size.width > 0, size.height > 0 else { return false }
+        let target = CGPoint(x: pos.x + size.width / 2, y: pos.y + size.height / 2) // AX and CGEvent share top-left coordinates
+        let saved = CGEvent(source: nil)?.location
+        let src = CGEventSource(stateID: .hidSystemState)
+        let viaHID = CGPreflightPostEventAccess()
+        for type in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+            guard let e = CGEvent(mouseEventSource: src, mouseType: type, mouseCursorPosition: target, mouseButton: .left) else { return false }
+            e.setIntegerValueField(.eventSourceUserData, value: Self.syntheticEventTag)
+            if viaHID { e.post(tap: .cghidEventTap) } else if let pid = notesApp?.processIdentifier { e.postToPid(pid) }
+            usleep(30_000)
+        }
+        Log.write("highlight: click posted \(viaHID ? "system-wide" : "to Notes") at \(Int(target.x)),\(Int(target.y))")
+        if let saved { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { CGWarpMouseCursorPosition(saved) } }
+        return true
     }
 
     /// Whether the selected text has a background colour; nil when Notes doesn't say.
