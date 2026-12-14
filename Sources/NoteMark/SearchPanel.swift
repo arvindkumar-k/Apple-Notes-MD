@@ -33,6 +33,8 @@ final class SearchModel: ObservableObject {
     @Published var message: String?
     @Published var showFullDiskButton = false
     @Published var loading = false
+    /// Bumped every time the panel opens so the view refocuses the search field.
+    @Published var focusRequest = 0
 
     var onOpen: ((ResultRow) -> Void)?
     var onClose: (() -> Void)?
@@ -69,15 +71,51 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         let size = panel.frame.size
         let origin = NSPoint(x: vis.midX - size.width / 2, y: vis.minY + vis.height * 0.62 - size.height / 2)
         panel.setFrameOrigin(origin)
+        // Remember who had focus so closing the panel hands it back.
+        let front = NSWorkspace.shared.frontmostApplication
+        if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
+        NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.orderFrontRegardless()
+        model.focusRequest += 1
+        focusSearchField()
+        // SwiftUI may build the field a moment later on first open.
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            self.focusSearchField()
+        }
+    }
+
+    private var previousApp: NSRunningApplication?
+
+    /// Puts the caret in the search field.
+    private func focusSearchField() {
+        guard let root = panel.contentView, let field = Self.firstTextField(in: root) else { return }
+        if panel.firstResponder !== field.currentEditor() {
+            panel.makeFirstResponder(field)
+        }
+    }
+
+    private static func firstTextField(in view: NSView) -> NSTextField? {
+        for sub in view.subviews {
+            if let tf = sub as? NSTextField, tf.isEditable { return tf }
+            if let found = firstTextField(in: sub) { return found }
+        }
+        return nil
     }
 
     func hide() {
+        guard panel.isVisible else { return }
         panel.orderOut(nil)
+        if let app = previousApp, !app.isTerminated {
+            app.activate()
+        }
+        previousApp = nil
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        // The user clicked somewhere else: don't pull focus back to the old app.
+        previousApp = nil
         hide()
     }
 
@@ -223,10 +261,12 @@ final class SearchPanel: NSObject, NSWindowDelegate {
     private func open(_ row: ResultRow) {
         switch row.kind {
         case .note:
+            previousApp = nil
             hide()
             Self.remember(noteID: row.id)
             NotesLibrary.shared.show(noteID: row.id)
         case .folder:
+            previousApp = nil
             hide()
             NotesLibrary.shared.show(folderID: row.id)
         case .tag:
@@ -235,13 +275,12 @@ final class SearchPanel: NSObject, NSWindowDelegate {
             model.query = row.title
             filter()
         case .command(let c):
-            hide()
             switch c {
-            case "search": showSearch()
+            case "search": model.query = ""; showSearch()
             case "backlinks": showBacklinks()
-            case "settings": NoteMarkMain.delegate?.openSettings(.general)
-            case "cheatsheet": NoteMarkMain.delegate?.openSettings(.cheatSheet)
-            default: break
+            case "settings": previousApp = nil; hide(); NoteMarkMain.delegate?.openSettings(.general)
+            case "cheatsheet": previousApp = nil; hide(); NoteMarkMain.delegate?.openSettings(.cheatSheet)
+            default: hide()
             }
         }
     }
@@ -310,6 +349,7 @@ struct SearchView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.1)))
         .onAppear { focused = true }
+        .onChange(of: model.focusRequest) { _, _ in focused = true }
         .onKeyPress(.downArrow) { model.selected = min(model.selected + 1, max(model.rows.count - 1, 0)); return .handled }
         .onKeyPress(.upArrow) { model.selected = max(model.selected - 1, 0); return .handled }
         .onKeyPress(.escape) { model.onClose?(); return .handled }
