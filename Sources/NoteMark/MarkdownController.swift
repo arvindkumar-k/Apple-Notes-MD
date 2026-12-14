@@ -92,7 +92,7 @@ final class MarkdownController {
 
     private func mouseDown() {
         let p = NSEvent.mouseLocation
-        if FormatBar.shared.isVisible && !FormatBar.shared.contains(p) && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
+        if FormatBar.shared.isVisible && !FormatBar.shared.contains(p) { FormatBar.shared.hide() }
         if SlashMenu.shared.isVisible && !SlashMenu.shared.contains(p) { SlashMenu.shared.hide() }
     }
 

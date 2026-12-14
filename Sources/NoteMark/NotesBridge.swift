@@ -80,6 +80,7 @@ struct NotesCommand: Hashable {
     static let allKnown: [NotesCommand] = [.title, .heading, .subheading, .body, .monostyled, .bulleted, .dashed, .numbered,
                                            .checklist, .markChecked, .blockQuote, .table, .bold, .italic, .underline,
                                            .strikethrough, .addLink, .paste, .highlight, .insertDivider, .pasteAsMarkdown]
+        + HighlightColor.allCases.map { NotesCommand.highlightColor($0) }
 
     /// Commands checked by the health monitor.
     static let essential: [NotesCommand] = [.title, .heading, .subheading, .body, .checklist, .monostyled, .bold, .italic]
@@ -88,13 +89,14 @@ struct NotesCommand: Hashable {
 enum HighlightColor: String, CaseIterable {
     case purple = "Purple", pink = "Pink", orange = "Orange", mint = "Mint", blue = "Blue"
 
+    /// Same pastel swatches as the website.
     var swatch: NSColor {
         switch self {
-        case .purple: return .systemPurple
-        case .pink: return .systemPink
-        case .orange: return .systemOrange
-        case .mint: return .systemMint
-        case .blue: return .systemBlue
+        case .purple: return NSColor(red: 0xD9 / 255, green: 0xC8 / 255, blue: 0xFF / 255, alpha: 1)
+        case .pink: return NSColor(red: 0xFF / 255, green: 0xC8 / 255, blue: 0xE1 / 255, alpha: 1)
+        case .orange: return NSColor(red: 0xFF / 255, green: 0xD5 / 255, blue: 0xA8 / 255, alpha: 1)
+        case .mint: return NSColor(red: 0xBD / 255, green: 0xF0 / 255, blue: 0xD8 / 255, alpha: 1)
+        case .blue: return NSColor(red: 0xC4 / 255, green: 0xDC / 255, blue: 0xFF / 255, alpha: 1)
         }
     }
 }
@@ -250,7 +252,7 @@ final class NotesBridge {
         }
         var lines: [String] = []
         func walk(_ el: AXUIElement, depth: Int) {
-            guard depth < 4 else { return }
+            guard depth < 12 else { return }
             for child in AX.children(el) {
                 let role = AX.role(child)
                 if role == (kAXMenuItemRole as String) || role == (kAXMenuBarItemRole as String) {
@@ -260,6 +262,7 @@ final class NotesBridge {
                         let mods = AX.number(child, kAXMenuItemCmdModifiersAttribute as String) ?? 0
                         let shortcut = key.isEmpty ? "" : "  [\(key) mods=\(mods)]"
                         lines.append(String(repeating: "  ", count: depth / 2 + 1) + title + shortcut)
+                        if lines.count > 600 { return }
                     }
                 }
                 walk(child, depth: depth + 1)
@@ -282,13 +285,15 @@ final class NotesBridge {
         var byTitle: AXUIElement?
 
         func visit(_ el: AXUIElement, parentTitle: String?, depth: Int) {
-            guard depth < 6, byKey == nil else { return }
+            // Submenus nest deep (menu bar › Format › Font › Highlight › colour), so allow plenty of levels.
+            guard depth < 12, byKey == nil else { return }
             for child in AX.children(el) {
                 let role = AX.role(child)
                 if role == (kAXMenuItemRole as String) || role == (kAXMenuBarItemRole as String) {
                     let title = AX.string(child, kAXTitleAttribute as String) ?? ""
                     if role == (kAXMenuItemRole as String) {
-                        let parentOK = command.parentTitles.isEmpty || command.parentTitles.contains(parentTitle ?? "")
+                        let parentOK = command.parentTitles.isEmpty
+                            || command.parentTitles.contains { (parentTitle ?? "").localizedCaseInsensitiveContains($0) }
                         if parentOK, let key = command.key,
                            let ch = AX.string(child, kAXMenuItemCmdCharAttribute as String),
                            ch.caseInsensitiveCompare(key) == .orderedSame,
@@ -296,7 +301,8 @@ final class NotesBridge {
                             byKey = child
                             return
                         }
-                        if parentOK, byTitle == nil, command.titles.contains(title) {
+                        if parentOK, byTitle == nil,
+                           command.titles.contains(where: { $0.caseInsensitiveCompare(title) == .orderedSame }) {
                             byTitle = child
                         }
                     }

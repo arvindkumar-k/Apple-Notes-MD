@@ -52,6 +52,13 @@ enum Prefs {
         get { d.stringArray(forKey: "recentNoteIDs") ?? [] }
         set { d.set(Array(newValue.prefix(30)), forKey: "recentNoteIDs") }
     }
+    /// Buttons shown on the format bar, in order.
+    static let allFormatBarItems = ["bold", "italic", "underline", "strikethrough", "link",
+                                    "purple", "pink", "orange", "mint", "blue"]
+    static var formatBarItems: [String] {
+        get { d.stringArray(forKey: "formatBarItems") ?? allFormatBarItems }
+        set { d.set(newValue, forKey: "formatBarItems") }
+    }
     static var templatesFolder: String {
         get { d.string(forKey: "templatesFolder") ?? "Templates" }
         set { d.set(newValue, forKey: "templatesFolder") }
