@@ -97,7 +97,7 @@ final class FormatBar {
         case .highlight(let color):
             let range = selection
             Task { @MainActor in
-                if !(await bridge.applyHighlight(color)) {
+                if !(await bridge.applyHighlight(color)), !bridge.press(.highlight) {
                     HealthMonitor.shared.reportFailure("Highlight \(color.rawValue)")
                 }
                 bridge.select(NSRange(location: range.upperBound, length: 0), in: element)

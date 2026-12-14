@@ -99,6 +99,8 @@ struct SettingsView: View {
                         .toggleStyle(.button)
                     }
                 }
+                Text("To apply each colour exactly, add a shortcut per colour in the Shortcuts app named \"NoteMark Highlight Purple\" (Pink, Orange, Mint, Blue), each with Notes' highlight colour action set to that colour. Without them, NoteMark uses Notes' current highlight colour.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section("==Highlight==") {
                 Picker("Colour for ==text==", selection: $model.inlineHighlight) {

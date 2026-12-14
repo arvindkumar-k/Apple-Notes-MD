@@ -381,6 +381,13 @@ final class NotesBridge {
     func applyHighlight(_ color: HighlightColor) async -> Bool {
         if canResolve(.highlightColor(color)), press(.highlightColor(color)) { return true }
         if await HighlightShortcuts.run(color) { return true }
+        // Driving the Aa panel needs system-wide input access, which macOS 27 only
+        // grants with full protection override. Without it, fall back to Notes'
+        // plain Highlight item (Notes' current colour) instead of opening the panel.
+        guard CGPreflightPostEventAccess() else {
+            Log.write("highlight: no shortcut \"\(HighlightShortcuts.name(for: color))\"; using Notes' current highlight colour")
+            return false
+        }
         guard let app = appElement() else { return false }
         let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? app
 
