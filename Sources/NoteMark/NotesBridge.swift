@@ -458,15 +458,29 @@ final class NotesBridge {
             Log.write("highlight: no colour control in the popover")
         }
 
-        // 4. Choosing a colour usually applies it; if the text has no highlight yet, press the highlighter.
+        // 4. Choosing a colour may only set it; if the text still has no highlight, press the highlighter.
         if picked {
             Log.write("highlight: picked \(color.rawValue)")
+            if hasHighlight() == false, let h = highlighter {
+                Log.write("highlight: colour set but not applied; pressing the highlighter")
+                AX.press(h)
+            }
         } else if let h = highlighter {
             AX.press(h)
         }
         try? await Task.sleep(nanoseconds: 150_000_000)
         closePopover()
         return picked
+    }
+
+    /// Whether the selected text has a background colour; nil when Notes doesn't say.
+    private func hasHighlight() -> Bool? {
+        guard let el = focusedTextArea(), let sel = AX.range(el, kAXSelectedTextRangeAttribute as String), sel.length > 0,
+              let param = AX.axRange(NSRange(location: sel.location, length: 1)),
+              let v = AX.parameterized(el, kAXAttributedStringForRangeParameterizedAttribute as String, param),
+              let attr = v as? NSAttributedString, attr.length > 0 else { return nil }
+        let key = NSAttributedString.Key(kAXBackgroundColorTextAttribute.takeUnretainedValue() as String)
+        return attr.attribute(key, at: 0, effectiveRange: nil) != nil
     }
 
     /// Pressable controls in Notes' front window, for the diagnostics report.
