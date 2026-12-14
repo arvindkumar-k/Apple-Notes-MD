@@ -163,8 +163,23 @@ final class MarkdownController {
                 if FormatBar.shared.isVisible && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
                 return
             }
-            FormatBar.shared.show(above: rect, selection: state.selection, element: state.element)
+            FormatBar.shared.show(above: self.formatBarAnchor(selectionRect: rect, state: state),
+                                  selection: state.selection, element: state.element)
         }
+    }
+
+    /// Where the format bar should sit: just above the mouse pointer when the
+    /// selection was made with the mouse, otherwise above the end of the selection.
+    private func formatBarAnchor(selectionRect rect: NSRect, state: NoteTextState) -> NSRect {
+        let mouse = NSEvent.mouseLocation
+        if rect.insetBy(dx: -40, dy: -24).contains(mouse) {
+            return NSRect(x: mouse.x - 1, y: mouse.y + 6, width: 2, height: 2)
+        }
+        let end = NSRange(location: max(state.selection.location, NSMaxRange(state.selection) - 1), length: 1)
+        if let last = bridge.bounds(for: end, in: state.element), last.width > 0 || last.height > 0 {
+            return last
+        }
+        return rect
     }
 
     // MARK: Typing
