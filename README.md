@@ -1,0 +1,81 @@
+# NoteMark
+
+Markdown for Apple Notes on the Mac. NoteMark is a small menu bar app: you type Markdown in Notes, and it turns it into real Notes formatting by pressing Notes' own Format menu items. Because the result is ordinary Notes formatting, it syncs through iCloud and looks right on iPhone and iPad.
+
+Free, no account, no analytics. Your notes are never copied or sent anywhere.
+
+## Install
+
+1. Open `NoteMark-<version>.dmg` and drag **NoteMark** to **Applications**.
+2. Open NoteMark from Applications. A `#` icon appears in the menu bar.
+3. When asked, turn on NoteMark under **System Settings › Privacy & Security › Accessibility**.
+4. Open Notes and start typing.
+
+If macOS says the app can't be opened because it's from an unidentified developer, right-click NoteMark in Applications and choose **Open** once (this only happens with builds that aren't notarized).
+
+## What you can type
+
+| Type | You get |
+| --- | --- |
+| `#` Space | Title |
+| `##` Space | Heading |
+| `###` Space | Subheading |
+| `[]` Space | Checklist |
+| `[x]` Space | Checked item |
+| ```` ``` ```` Space | Monostyled code block. Return on an empty line leaves it |
+| `>` Space | Block quote |
+| `---` Space | Divider |
+| `**bold**` | **bold** |
+| `*italic*` | *italic* |
+| `~~strike~~` | ~~strikethrough~~ |
+| `==highlight==` | highlight |
+| `[name](url)` | link |
+
+With the Korean input source, `₩₩₩` works like ```` ``` ````.
+
+## Shortcuts and tools
+
+- **⌘S** in Notes: search every note. Only notes containing every word you type are shown, with each match in context.
+- **⌥⌘M** anywhere: the same search over whatever app you're in. Return opens the note in Notes.
+- **⌘R** in Notes: backlinks, the notes that link to the one you're reading.
+- **/** in a note: slash commands (Title, Heading, Checklist, Code Block, Quote, Divider, Table, date, time…) and your templates. Every note in a Notes folder called **Templates** becomes a template; `{{date}}` and `{{time}}` are filled in when you insert it.
+- **Select text**: a format bar appears with bold, italic, underline, strikethrough, link, and highlight in five colors (purple, pink, orange, mint, blue).
+
+The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, settings, and **Check for Updates…**. If something stops working (for example after a macOS update changes Notes), the icon turns into a warning triangle and the menu says what's wrong.
+
+## Permissions
+
+| Permission | Why |
+| --- | --- |
+| Accessibility (required) | Read the marker you just typed and press Notes' Format menu items. Outside Notes, NoteMark only reacts to ⌥⌘M. |
+| Automation › Notes | Asked the first time you search or use a template, to list notes and open the one you pick. |
+| Full Disk Access (optional) | Only for backlinks: NoteMark opens Notes' database read-only. Everything else works without it. |
+
+Update checks are off until you allow them; NoteMark asks once on first launch.
+
+## Requirements
+
+macOS 14 Sonoma or later and the built-in Notes app. Highlighting needs macOS 15 Sequoia or later, because that's when Notes added highlights.
+
+## Build from source
+
+You need Xcode (or the Xcode Command Line Tools).
+
+```sh
+./scripts/build-dmg.sh          # builds build/NoteMark.app and build/NoteMark-<version>.dmg
+swift test                      # runs the unit tests for the Markdown rules and search
+```
+
+The script signs ad-hoc by default. To ship a build other people can open without warnings, set `CODESIGN_IDENTITY="Developer ID Application: …"` and `NOTARY_PROFILE=<notarytool profile>`.
+
+Ad-hoc signed builds get a new signature every time you rebuild, so macOS forgets the Accessibility permission. After installing a rebuilt copy, remove NoteMark from the Accessibility list and add it again.
+
+### Releasing updates
+
+Check for Updates reads the GitHub "latest release" API for this repository (set `UPDATE_FEED_URL` to change it). Publish a release whose tag is the version (for example `v0.2.0`) and attach the DMG. The repository has to be public for other people's copies to see it.
+
+## How it works
+
+- `Sources/NoteMarkCore` holds the pure logic: which markers and inline patterns are recognised, slash command filtering, search matching and template expansion. It has unit tests.
+- `Sources/NoteMark` is the app. A session event tap notices keys typed in Notes. After a trigger key, NoteMark reads the current paragraph through the Accessibility API, removes the Markdown characters, and presses the matching Notes menu item. Menu items are found by their keyboard shortcut, so it works with any system language and keyboard layout, with English titles as a fallback.
+- Search uses Notes' AppleScript dictionary. Backlinks scan Notes' SQLite database (read-only) for `applenotes:note/<id>` links.
