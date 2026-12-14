@@ -89,14 +89,18 @@ struct NotesCommand: Hashable {
 enum HighlightColor: String, CaseIterable {
     case purple = "Purple", pink = "Pink", orange = "Orange", mint = "Mint", blue = "Blue"
 
-    /// Same pastel swatches as the website.
+    /// The same colours Notes shows in its highlight colour menu.
     var swatch: NSColor {
+        func c(_ hex: Int) -> NSColor {
+            NSColor(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
         switch self {
-        case .purple: return NSColor(red: 0xD9 / 255, green: 0xC8 / 255, blue: 0xFF / 255, alpha: 1)
-        case .pink: return NSColor(red: 0xFF / 255, green: 0xC8 / 255, blue: 0xE1 / 255, alpha: 1)
-        case .orange: return NSColor(red: 0xFF / 255, green: 0xD5 / 255, blue: 0xA8 / 255, alpha: 1)
-        case .mint: return NSColor(red: 0xBD / 255, green: 0xF0 / 255, blue: 0xD8 / 255, alpha: 1)
-        case .blue: return NSColor(red: 0xC4 / 255, green: 0xDC / 255, blue: 0xFF / 255, alpha: 1)
+        case .purple: return c(0xCC4CEB)
+        case .pink: return c(0xEB526A)
+        case .orange: return c(0xF09C4F)
+        case .mint: return c(0x6BD9C6)
+        case .blue: return c(0x4D95F8)
         }
     }
 }
