@@ -176,7 +176,7 @@ final class MarkdownController {
         let para = pp.paragraph
         let prefix = pp.prefix
 
-        Log.write("paragraph before caret: \"\(prefix.suffix(40))\"")
+        Log.write("checking paragraph (\(prefix.count) characters before caret)")
         if ch == " ", Prefs.lineMarkers, let match = MarkdownRules.lineMarker(forPrefix: prefix) {
             await applyLineMarker(match, paragraphStart: para.location, el: state.element)
             return
