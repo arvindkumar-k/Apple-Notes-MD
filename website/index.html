@@ -13,6 +13,8 @@
 <style>
 /* Everything is scoped under #nm so the page can live inside any WordPress theme. */
 body:has(#nm) { margin: 0; background: #fbf7ea; }
+/* Undo the host theme's element and class rules (e.g. .hero, .eyebrow, .specs) inside the page. */
+#nm :where(*:not(svg, svg *)), #nm :where(*:not(svg, svg *))::before, #nm :where(*:not(svg, svg *))::after { all: revert; }
 #nm, #nm * { box-sizing: border-box; margin: 0; padding: 0; }
 #nm {
   --paper: #fbf7ea;
