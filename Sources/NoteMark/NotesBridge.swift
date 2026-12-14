@@ -353,49 +353,120 @@ final class NotesBridge {
         }
     }
 
+    /// All elements under `root` (breadth first, capped).
+    private func all(in root: AXUIElement, maxNodes: Int = 3000) -> [AXUIElement] {
+        var out: [AXUIElement] = []
+        var queue: [AXUIElement] = [root]
+        while !queue.isEmpty && out.count < maxNodes {
+            let el = queue.removeFirst()
+            out.append(el)
+            queue.append(contentsOf: AX.children(el))
+        }
+        return out
+    }
+
+    private func describe(_ el: AXUIElement) -> String {
+        "\(AX.role(el) ?? "?")[\(label(el))]"
+    }
+
     /// Applies one of Notes' five highlight colours to the selection.
-    /// Notes 4.13 only has a single "Highlight" menu item; the colours live in the
-    /// Aa text-styles popover, so NoteMark opens it and presses the colour there.
+    /// Notes 4.13 has a single "Highlight" menu item; the colours live in the Aa
+    /// text-styles popover (a highlighter button plus a colour dot that opens a
+    /// colour menu). NoteMark opens the popover, picks the colour from the dot's
+    /// menu, presses the highlighter, then closes the popover again.
     func applyHighlight(_ color: HighlightColor) async -> Bool {
         if canResolve(.highlightColor(color)), press(.highlightColor(color)) { return true }
         guard let app = appElement() else { return false }
-
-        if let el = colourElement(color, in: app) {
-            Log.write("highlight: pressing visible \(color.rawValue) (\(label(el)))")
-            AX.press(el)
-            return true
-        }
         let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? app
-        let styles = find(in: window) { el in
-            guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
+
+        func isPressable(_ el: AXUIElement) -> Bool {
+            guard let role = AX.role(el) else { return false }
+            return Self.pressableRoles.contains(role)
+        }
+        // 1. Open the Aa popover.
+        guard let styles = find(in: window, where: { el in
+            guard isPressable(el) else { return false }
             let l = self.label(el).lowercased()
             return l.contains("text style") || l.contains("textstyle") || l == "aa" || l.hasPrefix("format |") || l == "format"
-        }
-        guard let styles else {
+        }) else {
             Log.write("highlight: couldn't find the Aa text-styles button")
             return false
         }
-        Log.write("highlight: opening text styles (\(label(styles)))")
         AX.press(styles)
-        defer { postKey(53) } // close the popover
-        for attempt in 0..<2 {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            if let el = colourElement(color, in: app) {
-                Log.write("highlight: pressing \(color.rawValue) (\(label(el)))")
-                AX.press(el)
-                try? await Task.sleep(nanoseconds: 120_000_000)
-                return true
-            }
-            if attempt == 0, let picker = find(in: app, where: { el in
-                guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
-                return self.label(el).lowercased().contains("highlight")
-            }) {
-                Log.write("highlight: opening colour picker (\(label(picker)))")
-                AX.press(picker)
+        try? await Task.sleep(nanoseconds: 350_000_000)
+
+        func closePopover() {
+            // Pressing the Aa button again closes the popover; Esc is a fallback.
+            if let pop = find(in: app, where: { AX.role($0) == "AXPopover" }) {
+                if AXUIElementPerformAction(pop, kAXCancelAction as CFString) != .success { AX.press(styles) }
             }
         }
-        Log.write("highlight: no \(color.rawValue) control found in the text-styles popover")
-        return false
+
+        guard let popover = find(in: app, where: { AX.role($0) == "AXPopover" }) else {
+            Log.write("highlight: the text-styles popover didn't open")
+            return false
+        }
+        let controls = all(in: popover).filter(isPressable)
+        Log.write("highlight: popover controls: " + controls.map(describe).joined(separator: ", "))
+
+        // 2. Find the highlighter and the colour dot next to it.
+        let highlighter = controls.first { el in
+            let l = self.label(el).lowercased()
+            return l.contains("highlight") && !l.contains("color") && !l.contains("colour")
+        }
+        var dot = controls.first { el in
+            let l = self.label(el).lowercased()
+            return l.contains("color") || l.contains("colour")
+                || HighlightColor.allCases.contains { l.contains($0.rawValue.lowercased()) }
+        }
+        if dot == nil, let h = highlighter, let i = controls.firstIndex(where: { CFEqual($0, h) }), i + 1 < controls.count {
+            dot = controls[i + 1] // the dot sits right after the highlighter
+        }
+
+        // 3. Pick the colour from the dot's menu.
+        var picked = false
+        if let dot {
+            AX.press(dot)
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let menuItems = all(in: app, maxNodes: 6000).filter { AX.role($0) == (kAXMenuItemRole as String) }
+                .filter { el in
+                    // Only items of the pop-up menu, not the menu bar.
+                    var p: AXUIElement? = el
+                    for _ in 0..<4 { p = p.flatMap { AX.element($0, kAXParentAttribute as String) } }
+                    return p.map { AX.role($0) != (kAXMenuBarRole as String) } ?? true
+                }
+            let popupItems = menuItems.filter { el in
+                guard let parent = AX.element(el, kAXParentAttribute as String),
+                      let grand = AX.element(parent, kAXParentAttribute as String) else { return true }
+                return AX.role(grand) != (kAXMenuBarItemRole as String) && AX.role(grand) != (kAXMenuBarRole as String)
+            }
+            Log.write("highlight: colour menu items: " + popupItems.prefix(12).map(describe).joined(separator: ", "))
+            let name = color.rawValue.lowercased()
+            if let item = popupItems.first(where: { self.label($0).lowercased().contains(name) }) {
+                picked = AX.press(item)
+            } else {
+                // Unlabelled swatches: Notes lists them as Purple, Pink, Orange, Mint, Blue.
+                let swatches = popupItems.filter { AX.bool($0, kAXEnabledAttribute as String) != false }
+                if let idx = HighlightColor.allCases.firstIndex(of: color), swatches.count >= 5 {
+                    let offset = swatches.count - 5 >= 1 && self.label(swatches[0]).lowercased().contains("none") ? 1 : 0
+                    if idx + offset < swatches.count { picked = AX.press(swatches[idx + offset]) }
+                }
+            }
+            if !picked { postKey(53) } // close the colour menu
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        } else {
+            Log.write("highlight: no colour control in the popover")
+        }
+
+        // 4. Choosing a colour usually applies it; if the text has no highlight yet, press the highlighter.
+        if picked {
+            Log.write("highlight: picked \(color.rawValue)")
+        } else if let h = highlighter {
+            AX.press(h)
+        }
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        closePopover()
+        return picked
     }
 
     /// Pressable controls in Notes' front window, for the diagnostics report.
@@ -409,7 +480,7 @@ final class NotesBridge {
             seen += 1
             if let role = AX.role(el), Self.pressableRoles.contains(role) || role == "AXPopover" || role == "AXToolbar" {
                 let l = label(el)
-                if role != "AXMenuItem" { lines.append("  \(role) [\(l)] depth \(depth)") }
+                lines.append("  \(role) [\(l)] depth \(depth)")
             }
             if AX.role(el) == (kAXMenuBarRole as String) { continue } // menus are dumped separately
             queue.append(contentsOf: AX.children(el).map { ($0, depth + 1) })

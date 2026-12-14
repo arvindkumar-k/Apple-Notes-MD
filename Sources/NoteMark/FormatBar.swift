@@ -245,8 +245,8 @@ private struct GoldHoverStyle: ButtonStyle {
     @State private var hovering = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(hovering || configuration.isPressed ? Theme.ink : Theme.paper)
-            .background(RoundedRectangle(cornerRadius: 6).fill(configuration.isPressed ? Theme.gold : (hovering ? Theme.gold.opacity(0.85) : .clear)))
+            .foregroundStyle(hovering || configuration.isPressed ? Theme.onSelection : Theme.paper)
+            .background(RoundedRectangle(cornerRadius: 6).fill(configuration.isPressed ? Theme.selection : (hovering ? Theme.selection.opacity(0.85) : .clear)))
             .onHover { hovering = $0 }
     }
 }

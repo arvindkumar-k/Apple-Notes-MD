@@ -167,23 +167,23 @@ struct SlashMenuView: View {
                                     Text(e).font(.system(size: 18))
                                 } else {
                                     Image(systemName: item.symbol)
-                                        .foregroundStyle(selected ? Theme.ink : Theme.muted)
+                                        .foregroundStyle(selected ? Theme.onSelection : Theme.muted)
                                 }
                             }
                             .frame(width: 22)
                             Text(item.title)
                                 .font(.system(size: 14, weight: selected ? .semibold : .regular))
-                                .foregroundStyle(selected ? Theme.ink : Theme.paper)
+                                .foregroundStyle(selected ? Theme.onSelection : Theme.paper)
                             Spacer()
                             Text(item.subtitle)
                                 .font(Theme.mono)
-                                .foregroundStyle(selected ? Theme.ink.opacity(0.75) : Theme.gold)
+                                .foregroundStyle(selected ? Theme.onSelection.opacity(0.75) : Theme.gold)
                         }
                         .padding(.horizontal, 10)
                         .frame(height: 32)
                         .background(
                             RoundedRectangle(cornerRadius: 7)
-                                .fill(selected ? Theme.gold : Color.clear)
+                                .fill(selected ? Theme.selection : Color.clear)
                         )
                         .contentShape(Rectangle())
                         .onTapGesture { model.onPick?(item) }

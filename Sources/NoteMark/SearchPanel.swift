@@ -383,15 +383,15 @@ private struct RowView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Image(systemName: row.symbol)
-                    .foregroundStyle(selected ? Theme.ink : Theme.gold)
+                    .foregroundStyle(selected ? Theme.onSelection : Theme.gold)
                     .frame(width: 16)
                 Text(row.title.isEmpty ? "Untitled" : row.title)
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(selected ? Theme.ink : Theme.paper)
+                    .foregroundStyle(selected ? Theme.onSelection : Theme.paper)
                     .lineLimit(1)
                 Spacer()
                 if !row.subtitle.isEmpty {
-                    Text(row.subtitle).font(Theme.mono).foregroundStyle(selected ? Theme.ink.opacity(0.7) : Theme.muted)
+                    Text(row.subtitle).font(Theme.mono).foregroundStyle(selected ? Theme.onSelection.opacity(0.7) : Theme.muted)
                 }
             }
             ForEach(row.snippets, id: \.self) { s in
@@ -401,17 +401,17 @@ private struct RowView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.gold : Color.clear))
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.selection : Color.clear))
     }
 
     private func highlighted(_ s: SearchSnippet) -> AttributedString {
         var out = AttributedString(s.text)
-        out.foregroundColor = selected ? Theme.ink.opacity(0.75) : Theme.muted
+        out.foregroundColor = selected ? Theme.onSelection.opacity(0.75) : Theme.muted
         let ns = s.text as NSString
         for r in s.matches where r.upperBound <= ns.length {
             guard let range = Range(r, in: s.text), let ar = Range(range, in: out) else { continue }
-            out[ar].foregroundColor = selected ? Theme.ink : Theme.paper
-            out[ar].backgroundColor = selected ? Theme.paper.opacity(0.6) : Theme.gold.opacity(0.35)
+            out[ar].foregroundColor = selected ? Theme.onSelection : Theme.paper
+            out[ar].backgroundColor = selected ? Color.white.opacity(0.6) : Theme.gold.opacity(0.35)
         }
         return out
     }
