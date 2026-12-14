@@ -101,7 +101,7 @@ struct NoteTextState {
 @MainActor
 final class NotesBridge {
     static let shared = NotesBridge()
-    static let bundleID = "com.apple.Notes"
+    nonisolated static let bundleID = "com.apple.Notes"
     /// Marks events NoteMark posts itself so the key monitor ignores them.
     static let syntheticEventTag: Int64 = 0x4E4D_4B21
 
@@ -184,8 +184,10 @@ final class NotesBridge {
               let v = AX.parameterized(el, kAXAttributedStringForRangeParameterizedAttribute as String, param),
               let attr = v as? NSAttributedString, attr.length > 0 else { return nil }
         let attrs = attr.attributes(at: 0, effectiveRange: nil)
-        guard let font = attrs[NSAttributedString.Key(kAXFontTextAttribute as String)] as? [String: Any],
-              let name = font[kAXFontNameKey as String] as? String else { return nil }
+        let fontKey = kAXFontTextAttribute.takeUnretainedValue() as String
+        let nameKey = kAXFontNameKey.takeUnretainedValue() as String
+        guard let font = attrs[NSAttributedString.Key(fontKey)] as? [String: Any],
+              let name = font[nameKey] as? String else { return nil }
         let n = name.lowercased()
         return n.contains("mono") || n.contains("menlo") || n.contains("courier")
     }

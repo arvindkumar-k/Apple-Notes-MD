@@ -92,7 +92,9 @@ final class MarkdownRulesTests: XCTestCase {
         XCTAssertEqual(NoteSearch.search(notes, query: "bread").count, 2)
         let hits = NoteSearch.search(notes, query: "bread passport")
         XCTAssertEqual(hits.map(\.note.id), ["2"])
-        XCTAssertEqual(hits.first?.snippets.count, 2)
+        // The note is shorter than one excerpt, so both words share a single snippet.
+        XCTAssertEqual(hits.first?.snippets.count, 1)
+        XCTAssertEqual(hits.first?.snippets.first?.matches.count, 2)
     }
 
     func testBacklinkHelpers() {
