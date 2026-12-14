@@ -399,11 +399,16 @@ final class NotesBridge {
         AX.press(styles)
         try? await Task.sleep(nanoseconds: 350_000_000)
 
-        func closePopover() {
-            // Pressing the Aa button again closes the popover; Esc is a fallback.
+        func popoverOpen() -> Bool { find(in: app, where: { AX.role($0) == "AXPopover" }) != nil }
+        func closePopover() async {
+            // Pressing the Aa button again toggles the popover closed; Esc is the last resort.
+            guard popoverOpen() else { return }
             if let pop = find(in: app, where: { AX.role($0) == "AXPopover" }) {
-                if AXUIElementPerformAction(pop, kAXCancelAction as CFString) != .success { AX.press(styles) }
+                AXUIElementPerformAction(pop, kAXCancelAction as CFString)
             }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if popoverOpen() { AX.press(styles); try? await Task.sleep(nanoseconds: 150_000_000) }
+            if popoverOpen() { postKey(53); Log.write("highlight: closed the popover with Esc") }
         }
 
         guard let popover = find(in: app, where: { AX.role($0) == "AXPopover" }) else {
@@ -427,31 +432,61 @@ final class NotesBridge {
             dot = controls[i + 1] // the dot sits right after the highlighter
         }
 
-        // 3. Pick the colour from the dot's menu.
+        // 3. Pick the colour from the dot's menu. The menu may hang under the dot,
+        // under Notes' app element, or appear as a small window; it can take a moment.
         var picked = false
         if let dot {
-            AX.press(dot)
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            // Only look at the menu that belongs to the colour button itself.
-            let menus = AX.children(dot).filter { AX.role($0) == (kAXMenuRole as String) }
-            let items = menus.flatMap { all(in: $0, maxNodes: 200) }
-                .filter { AX.role($0) == (kAXMenuItemRole as String) }
-                .filter { !self.label($0).lowercased().contains("recentitem") }
-            Log.write("highlight: colour menu items: " + items.map(describe).joined(separator: ", "))
-            let name = color.rawValue.lowercased()
-            if let item = items.first(where: { el in
+            let before = Set(AX.children(app).map { CFHash($0) })
+            var actions: CFArray?
+            AXUIElementCopyActionNames(dot, &actions)
+            let names = (actions as? [String]) ?? []
+            Log.write("highlight: colour button actions: \(names.joined(separator: ", "))")
+            if names.contains(kAXShowMenuAction as String) {
+                AXUIElementPerformAction(dot, kAXShowMenuAction as CFString)
+            } else {
+                AX.press(dot)
+            }
+            let colourNames = Set(HighlightColor.allCases.map { $0.rawValue.lowercased() })
+            func isColourItem(_ el: AXUIElement) -> Bool {
+                guard let role = AX.role(el), Self.pressableRoles.contains(role) || role == "AXStaticText" else { return false }
                 let l = self.label(el).lowercased()
-                return l == name || l.hasPrefix(name + " ") || l.hasPrefix(name + " |") || l.contains(name + " highlight")
-            }) {
-                picked = AX.press(item)
-            } else if items.count == 5 || items.count == 6,
-                      let idx = HighlightColor.allCases.firstIndex(of: color) {
-                // Unlabelled swatches, in Notes' order: (None,) Purple, Pink, Orange, Mint, Blue.
-                picked = AX.press(items[idx + items.count - 5])
+                return colourNames.contains { l == $0 || l.hasPrefix($0 + " ") || l.hasPrefix($0 + " |") }
+            }
+            var items: [AXUIElement] = []
+            var roots: [AXUIElement] = []
+            for _ in 0..<15 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                roots = AX.children(dot).filter { AX.role($0) == (kAXMenuRole as String) }
+                roots += AX.children(app).filter { el in
+                    let role = AX.role(el)
+                    return role == (kAXMenuRole as String) || (role == (kAXWindowRole as String) && !before.contains(CFHash(el)))
+                }
+                if let pop = find(in: app, where: { AX.role($0) == "AXPopover" }) {
+                    roots += all(in: pop, maxNodes: 400).filter { AX.role($0) == (kAXMenuRole as String) }
+                }
+                items = roots.flatMap { all(in: $0, maxNodes: 200) }.filter(isColourItem)
+                if items.count >= 5 { break }
+            }
+            Log.write("highlight: menu roots: " + roots.map(describe).joined(separator: ", "))
+            Log.write("highlight: colour items: " + items.map(describe).joined(separator: ", "))
+            let name = color.rawValue.lowercased()
+            if let item = items.first(where: { self.label($0).lowercased().hasPrefix(name) }) {
+                // A static-text label isn't pressable itself; press its parent row.
+                let target = AX.role(item) == "AXStaticText" ? (AX.element(item, kAXParentAttribute as String) ?? item) : item
+                picked = AX.press(target)
+            } else if items.isEmpty {
+                // Unlabelled rows: pick by position, in Notes' order Purple, Pink, Orange, Mint, Blue.
+                let rows = roots.flatMap { all(in: $0, maxNodes: 200) }
+                    .filter { AX.role($0) == (kAXMenuItemRole as String) }
+                    .filter { !self.label($0).lowercased().contains("recentitem") }
+                if rows.count == 5 || rows.count == 6, let idx = HighlightColor.allCases.firstIndex(of: color) {
+                    picked = AX.press(rows[idx + rows.count - 5])
+                }
             }
             if !picked {
-                Log.write("highlight: \(color.rawValue) not found in the colour button's menu")
-                if let menu = menus.first { AXUIElementPerformAction(menu, kAXCancelAction as CFString) }
+                Log.write("highlight: \(color.rawValue) not found in the colour menu")
+                postKey(53) // close the colour menu if it is open
+                try? await Task.sleep(nanoseconds: 150_000_000)
             }
             try? await Task.sleep(nanoseconds: 200_000_000)
         } else {
@@ -469,7 +504,7 @@ final class NotesBridge {
             AX.press(h)
         }
         try? await Task.sleep(nanoseconds: 150_000_000)
-        closePopover()
+        await closePopover()
         return picked
     }
 
