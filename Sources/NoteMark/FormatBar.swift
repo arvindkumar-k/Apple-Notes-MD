@@ -8,19 +8,18 @@ final class FormatBarModel: ObservableObject {
     @Published var items: [String] = Prefs.formatBarItems
     /// Bumped to put the caret in the URL field.
     @Published var focusRequest = 0
+    /// Notes' current highlight colour, as last read back from the text.
+    @Published var highlightColor: NSColor? = Prefs.notesHighlightHex.flatMap(NSColor.init(hex:))
     var perform: ((FormatBarAction) -> Void)?
     var submitLink: ((String) -> Void)?
     var cancelLink: (() -> Void)?
 }
 
-enum FormatBarAction {
+enum FormatBarAction: Equatable {
     case bold, italic, underline, strikethrough, link
-    case highlight(HighlightColor)
+    case highlight, chooseColour
 
-    var isColour: Bool {
-        if case .highlight = self { return true }
-        return false
-    }
+    var isColour: Bool { self == .highlight }
 
     static func isColour(_ id: String) -> Bool { FormatBarAction(id: id)?.isColour ?? false }
 
@@ -31,9 +30,8 @@ enum FormatBarAction {
         case "underline": self = .underline
         case "strikethrough": self = .strikethrough
         case "link": self = .link
-        default:
-            guard let c = HighlightColor.allCases.first(where: { $0.rawValue.lowercased() == id }) else { return nil }
-            self = .highlight(c)
+        case "highlight": self = .highlight
+        default: return nil
         }
     }
 }
@@ -61,7 +59,7 @@ final class FormatBar {
         let colours = model.items.filter(FormatBarAction.isColour).count
         let buttons = model.items.count - colours
         let divider: CGFloat = (colours > 0 && buttons > 0) ? 13 : 0
-        return CGFloat(buttons) * 32 + CGFloat(colours) * 26 + divider + 16
+        return CGFloat(buttons) * 32 + CGFloat(colours) * 52 + divider + 16
     }
 
     func show(above rect: NSRect, selection: NSRange, element: AXUIElement) {
@@ -94,18 +92,40 @@ final class FormatBar {
         case .italic: bridge.press(.italic)
         case .underline: bridge.press(.underline)
         case .strikethrough: bridge.press(.strikethrough)
-        case .highlight(let color):
+        case .highlight:
             let range = selection
             Task { @MainActor in
-                if !(await bridge.applyHighlight(color)), !bridge.press(.highlight) {
-                    HealthMonitor.shared.reportFailure("Highlight \(color.rawValue)")
-                }
+                if !bridge.press(.highlight) { HealthMonitor.shared.reportFailure("Highlight") }
+                try? await Task.sleep(nanoseconds: 150_000_000)
+                self.rememberHighlightColour()
                 bridge.select(NSRange(location: range.upperBound, length: 0), in: element)
             }
             hide()
+        case .chooseColour:
+            hide()
+            // Let the user pick in Notes' own colour menu, then learn the colour they chose.
+            guard let isOpen = bridge.openTextStyles() else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                var waited = 0
+                while isOpen() && waited < 120 { // up to 30 s
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                    self.rememberHighlightColour()
+                    waited += 1
+                }
+                self.rememberHighlightColour()
+            }
         case .link:
             startLink()
         }
+    }
+
+    /// Reads the selection's highlight colour back from Notes and remembers it.
+    private func rememberHighlightColour() {
+        guard let c = NotesBridge.shared.selectionHighlightColor(), let hex = c.hexString else { return }
+        if Prefs.notesHighlightHex != hex { Log.write("highlight: Notes' colour is now \(hex)") }
+        Prefs.notesHighlightHex = hex
+        model.highlightColor = c
     }
 
     // MARK: Link
@@ -169,12 +189,7 @@ struct FormatBarView: View {
     private var buttons: [String] {
         model.items.filter { FormatBarAction(id: $0) != nil && !FormatBarAction.isColour($0) }
     }
-    private var colours: [HighlightColor] {
-        model.items.compactMap { id -> HighlightColor? in
-            if case .highlight(let c)? = FormatBarAction(id: id) { return c }
-            return nil
-        }
-    }
+    private var colours: [String] { model.items.filter(FormatBarAction.isColour) }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -201,15 +216,25 @@ struct FormatBarView: View {
                 if !buttons.isEmpty && !colours.isEmpty {
                     Rectangle().fill(Theme.line).frame(width: 1, height: 20).padding(.horizontal, 6)
                 }
-                ForEach(colours, id: \.self) { color in
-                    Button { model.perform?(.highlight(color)) } label: {
-                        Circle().fill(Color(nsColor: color.swatch)).frame(width: 15, height: 15)
+                if !colours.isEmpty {
+                    Button { model.perform?(.highlight) } label: {
+                        Circle().fill(model.highlightColor.map { c in Color(nsColor: HighlightColor.nearest(to: c)?.swatch ?? c.withAlphaComponent(1)) } ?? Theme.gold)
+                            .frame(width: 15, height: 15)
                             .overlay(Circle().stroke(Theme.paper.opacity(0.25)))
                             .frame(width: 26, height: 32)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .help("Highlight \(color.rawValue)")
+                    .help("Highlight in Notes' current colour")
+                    Button { model.perform?(.chooseColour) } label: {
+                        Circle().fill(AngularGradient(colors: [.red, .yellow, .green, .cyan, .blue, .purple, .red], center: .center))
+                            .frame(width: 15, height: 15)
+                            .overlay(Circle().stroke(Theme.paper.opacity(0.25)))
+                            .frame(width: 26, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Choose the highlight colour in Notes")
                 }
             }
         }

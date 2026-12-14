@@ -538,6 +538,37 @@ final class NotesBridge {
         return true
     }
 
+    /// The highlight colour of the first selected character, or nil when it isn't highlighted.
+    func selectionHighlightColor() -> NSColor? {
+        guard let el = focusedTextArea(), let sel = AX.range(el, kAXSelectedTextRangeAttribute as String), sel.length > 0,
+              let param = AX.axRange(NSRange(location: sel.location, length: 1)),
+              let v = AX.parameterized(el, kAXAttributedStringForRangeParameterizedAttribute as String, param),
+              let attr = v as? NSAttributedString, attr.length > 0 else { return nil }
+        let key = NSAttributedString.Key(kAXBackgroundColorTextAttribute.takeUnretainedValue() as String)
+        guard let raw = attr.attribute(key, at: 0, effectiveRange: nil) else { return nil }
+        let obj = raw as AnyObject
+        if CFGetTypeID(obj) == CGColor.typeID { return NSColor(cgColor: obj as! CGColor) }
+        return obj as? NSColor
+    }
+
+    /// Opens Notes' Aa text-styles panel, where the user can pick a highlight colour.
+    /// Returns a check for whether the panel is still open.
+    @discardableResult
+    func openTextStyles() -> (() -> Bool)? {
+        guard let app = appElement() else { return nil }
+        let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? app
+        guard let styles = find(in: window, where: { el in
+            guard let role = AX.role(el), Self.pressableRoles.contains(role) else { return false }
+            let l = self.label(el).lowercased()
+            return l.contains("text style") || l.contains("textstyle") || l == "aa" || l.hasPrefix("format |") || l == "format"
+        }) else {
+            Log.write("highlight: couldn't find the Aa text-styles button")
+            return nil
+        }
+        AX.press(styles)
+        return { [weak self] in self?.find(in: app, where: { AX.role($0) == "AXPopover" }) != nil }
+    }
+
     /// Whether the selected text has a background colour; nil when Notes doesn't say.
     private func hasHighlight() -> Bool? {
         guard let el = focusedTextArea(), let sel = AX.range(el, kAXSelectedTextRangeAttribute as String), sel.length > 0,

@@ -88,19 +88,7 @@ struct SettingsView: View {
                         .toggleStyle(.button)
                     }
                 }
-                HStack(spacing: 14) {
-                    ForEach(HighlightColor.allCases, id: \.self) { c in
-                        Toggle(isOn: binding(c.rawValue.lowercased())) {
-                            HStack(spacing: 5) {
-                                Circle().fill(Color(nsColor: c.swatch)).frame(width: 12, height: 12)
-                                Text(c.rawValue)
-                            }
-                        }
-                        .toggleStyle(.button)
-                    }
-                }
-                Text("To apply each colour exactly, add a shortcut per colour in the Shortcuts app named \"NoteMark Highlight Purple\" (Pink, Orange, Mint, Blue), each with Notes' highlight colour action set to that colour. Without them, NoteMark uses Notes' current highlight colour.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Toggle("Highlight button (Notes' current colour) and colour wheel", isOn: binding("highlight"))
             }
             Section("==Highlight==") {
                 Picker("Colour for ==text==", selection: $model.inlineHighlight) {

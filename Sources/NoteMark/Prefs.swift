@@ -53,11 +53,24 @@ enum Prefs {
         set { d.set(Array(newValue.prefix(30)), forKey: "recentNoteIDs") }
     }
     /// Buttons shown on the format bar, in order.
-    static let allFormatBarItems = ["bold", "italic", "underline", "strikethrough", "link",
-                                    "purple", "pink", "orange", "mint", "blue"]
+    static let allFormatBarItems = ["bold", "italic", "underline", "strikethrough", "link", "highlight"]
     static var formatBarItems: [String] {
-        get { d.stringArray(forKey: "formatBarItems") ?? allFormatBarItems }
+        get {
+            guard var items = d.stringArray(forKey: "formatBarItems") else { return allFormatBarItems }
+            // Older versions stored one item per colour; they're now a single highlight button.
+            let colours = Set(HighlightColor.allCases.map { $0.rawValue.lowercased() })
+            if items.contains(where: colours.contains) {
+                items.removeAll(where: colours.contains)
+                if !items.contains("highlight") { items.append("highlight") }
+            }
+            return items
+        }
         set { d.set(newValue, forKey: "formatBarItems") }
+    }
+    /// The highlight colour Notes last applied, read back from the text (hex RGB).
+    static var notesHighlightHex: String? {
+        get { d.string(forKey: "notesHighlightHex") }
+        set { d.set(newValue, forKey: "notesHighlightHex") }
     }
     /// Colour used for ==text==, a HighlightColor raw value.
     static var inlineHighlightColor: String {
