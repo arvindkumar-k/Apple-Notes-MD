@@ -62,7 +62,8 @@ final class SlashMenu {
         guard keys.isEmpty else { return }
         for code in [kVK_UpArrow, kVK_DownArrow, kVK_Return, kVK_ANSI_KeypadEnter, kVK_Tab, kVK_Escape] {
             let keyCode = Self.legacyCode(code)
-            keys.append(HotKey(keyCode: code, modifiers: 0) { [weak self] in
+            let isArrow = code == kVK_UpArrow || code == kVK_DownArrow
+            keys.append(HotKey(keyCode: code, modifiers: 0, repeats: isArrow) { [weak self] in
                 _ = self?.handleKey(keyCode)
             })
         }
