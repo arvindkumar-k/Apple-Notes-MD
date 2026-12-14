@@ -9,6 +9,7 @@ final class MarkdownController {
     let monitor = KeyMonitor()
     private let bridge = NotesBridge.shared
     private var busy = false
+    private(set) var keysSeenInNotes = 0
     /// Fallback when Notes doesn't report fonts: set while a code block we created is open.
     private var codeBlockOpen = false
     private let settleDelay: UInt64 = 35_000_000
@@ -58,6 +59,7 @@ final class MarkdownController {
         // Typing into NoteMark's own panels is not typing in a note.
         if SearchPanel.shared.isVisible || FormatBar.shared.isEditingLink { return false }
         guard bridge.isNotesFrontmost else { return false }
+        keysSeenInNotes += 1
         if FormatBar.shared.isVisible && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
 
         let ns = NSEvent(cgEvent: event)
@@ -84,6 +86,7 @@ final class MarkdownController {
         }
         guard let chars = ns?.characters, let ch = chars.last else { return false }
         if MarkdownRules.triggerCharacters.contains(ch) {
+            Log.write("trigger key \"\(ch)\"")
             after { await self.typed(ch) }
         }
         return false
@@ -106,6 +109,7 @@ final class MarkdownController {
         let para = pp.paragraph
         let prefix = pp.prefix
 
+        Log.write("paragraph before caret: \"\(prefix.suffix(40))\"")
         if ch == " ", Prefs.lineMarkers, let match = MarkdownRules.lineMarker(forPrefix: prefix) {
             await applyLineMarker(match, paragraphStart: para.location, el: state.element)
             return

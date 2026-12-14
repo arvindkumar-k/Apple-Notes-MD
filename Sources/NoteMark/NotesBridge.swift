@@ -71,6 +71,10 @@ struct NotesCommand: Hashable {
         }
     }
 
+    static let allKnown: [NotesCommand] = [.title, .heading, .subheading, .body, .monostyled, .bulleted, .dashed, .numbered,
+                                           .checklist, .markChecked, .blockQuote, .table, .bold, .italic, .underline,
+                                           .strikethrough, .addLink, .paste, .highlight]
+
     /// Commands checked by the health monitor.
     static let essential: [NotesCommand] = [.title, .heading, .subheading, .body, .checklist, .monostyled, .bold, .italic]
 }
@@ -139,9 +143,20 @@ final class NotesBridge {
     }
 
     func textState() -> NoteTextState? {
+        guard let focused = focusedElement() else {
+            Log.write("textState: no focused element in Notes")
+            return nil
+        }
+        guard AX.role(focused) == (kAXTextAreaRole as String) else {
+            Log.write("textState: focused element is \(AX.role(focused) ?? "nil"), not a text area")
+            return nil
+        }
         guard let el = focusedTextArea(),
               let value = AX.string(el, kAXValueAttribute as String),
-              let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) else { return nil }
+              let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) else {
+            Log.write("textState: couldn't read the note text or selection")
+            return nil
+        }
         return NoteTextState(element: el, text: value as NSString, selection: sel)
     }
 
@@ -156,8 +171,10 @@ final class NotesBridge {
     func replace(_ range: NSRange, with string: String, in el: AXUIElement) -> Bool {
         guard select(range, in: el) else { return false }
         if AX.set(el, kAXSelectedTextAttribute as String, string as CFString) {
+            Log.write("replace \(NSStringFromRange(range)) via AX: ok")
             return true
         }
+        Log.write("replace \(NSStringFromRange(range)) via AX failed; using keystrokes")
         // Fallback: delete with real keystrokes, then type the replacement.
         select(range, in: el)
         if range.length > 0 { postKey(51) }
@@ -198,13 +215,52 @@ final class NotesBridge {
     func press(_ command: NotesCommand) -> Bool {
         for attempt in 0..<2 {
             if let item = menuItem(for: command) {
-                if AX.bool(item, kAXEnabledAttribute as String) == false { return false }
-                if AX.press(item) { return true }
+                if AX.bool(item, kAXEnabledAttribute as String) == false {
+                    Log.write("press \(command.name): menu item is disabled")
+                    return false
+                }
+                if AX.press(item) { Log.write("press \(command.name): ok"); return true }
             }
             if attempt == 0 { menuCache.removeAll() }
         }
+        Log.write("press \(command.name): menu item not found")
         HealthMonitor.shared.reportFailure(command.name)
         return false
+    }
+
+    func describeMenuItem(for command: NotesCommand) -> String {
+        guard let item = menuItem(for: command) else { return "NOT FOUND" }
+        let title = AX.string(item, kAXTitleAttribute as String) ?? "?"
+        let key = AX.string(item, kAXMenuItemCmdCharAttribute as String) ?? ""
+        let mods = AX.number(item, kAXMenuItemCmdModifiersAttribute as String) ?? 0
+        let enabled = AX.bool(item, kAXEnabledAttribute as String) ?? false
+        return "found \"\(title)\" key=\(key) mods=\(mods) enabled=\(enabled)"
+    }
+
+    /// Text outline of Notes' menus (two levels deep) for the diagnostics report.
+    func menuDump() -> String {
+        guard let app = appElement(), let bar = AX.element(app, kAXMenuBarAttribute as String) else {
+            return "  (menu bar unreadable)"
+        }
+        var lines: [String] = []
+        func walk(_ el: AXUIElement, depth: Int) {
+            guard depth < 4 else { return }
+            for child in AX.children(el) {
+                let role = AX.role(child)
+                if role == (kAXMenuItemRole as String) || role == (kAXMenuBarItemRole as String) {
+                    let title = AX.string(child, kAXTitleAttribute as String) ?? ""
+                    if !title.isEmpty {
+                        let key = AX.string(child, kAXMenuItemCmdCharAttribute as String) ?? ""
+                        let mods = AX.number(child, kAXMenuItemCmdModifiersAttribute as String) ?? 0
+                        let shortcut = key.isEmpty ? "" : "  [\(key) mods=\(mods)]"
+                        lines.append(String(repeating: "  ", count: depth / 2 + 1) + title + shortcut)
+                    }
+                }
+                walk(child, depth: depth + 1)
+            }
+        }
+        walk(bar, depth: 0)
+        return lines.joined(separator: "\n")
     }
 
     func canResolve(_ command: NotesCommand) -> Bool {

@@ -43,8 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             SearchPanel.shared.showSearch()
         }
 
+        Log.write("launch: trusted=\(Permissions.accessibility)")
         if Permissions.accessibility {
-            MarkdownController.shared.start()
+            let ok = MarkdownController.shared.start()
+            Log.write("keyboard monitor started: \(ok)")
         } else {
             AX.requestTrust()
             showSettings(tab: .permissions)
@@ -118,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add(menu, "Markdown Cheat Sheet", #selector(openCheatSheet))
         add(menu, "Settings…", #selector(openGeneral), key: ",")
         menu.addItem(.separator())
+        add(menu, "Save Diagnostics Report", #selector(saveDiagnostics))
         add(menu, "Check for Updates…", #selector(checkUpdates))
         add(menu, "About NoteMark", #selector(about))
         menu.addItem(.separator())
@@ -170,6 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func openGeneral() { showSettings(tab: .general) }
     @objc private func openPermissions() { showSettings(tab: .permissions) }
     @objc private func checkUpdates() { Task { await Updater.shared.check(userInitiated: true) } }
+    @objc private func saveDiagnostics() { Diagnostics.saveAndReveal() }
     @objc private func quit() { NSApp.terminate(nil) }
 
     @objc private func about() {
