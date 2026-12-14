@@ -1,6 +1,6 @@
 /* Everything is scoped under #nm so the page can live inside any WordPress theme. */
 body:has(#nm) { margin: 0; background: #fbf7ea; }
-/* Undo the host theme's element and class rules (e.g. .hero, .eyebrow, .specs) inside the page. */
+/* Undo the host theme's element and class rules (e.g. .nm-hero, .nm-eyebrow, .nm-specs) inside the page. */
 #nm :where(*:not(svg, svg *)), #nm :where(*:not(svg, svg *))::before, #nm :where(*:not(svg, svg *))::after { all: revert; }
 #nm, #nm * { box-sizing: border-box; margin: 0; padding: 0; }
 #nm {
@@ -41,17 +41,17 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
     linear-gradient(90deg, transparent 0 63px, rgba(226,120,120,.35) 63px 65px, transparent 65px),
     repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px);
 }
-#nm .wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+#nm .nm-wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
 
 /* ---------- Nav ---------- */
-#nm .nav {
+#nm .nm-nav {
   position: sticky; top: 0; z-index: 50;
   backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
   background: rgba(251,247,234,.78);
   border-bottom: 1px solid rgba(0,0,0,.05);
 }
-#nm .nav .wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
-#nm .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; font-size: 18px; }
+#nm .nm-nav .nm-wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+#nm .nm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; font-size: 18px; }
 #nm .brand-mark {
   width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
   background: linear-gradient(160deg, #ffd84a, var(--gold)); color: var(--ink);
@@ -60,26 +60,26 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 }
 #nm .nav-links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--ink-2); }
 #nm .nav-links a:hover { color: var(--ink); }
-#nm .btn {
+#nm .nm-btn {
   display: inline-flex; align-items: center; gap: 10px;
   padding: 12px 20px; border-radius: 999px; font-weight: 600; font-size: 15px;
   transition: transform .15s ease, box-shadow .15s ease, background .15s;
 }
-#nm .btn-ink { background: var(--ink); color: var(--paper); box-shadow: 0 6px 20px rgba(31,28,22,.25); }
-#nm .btn-ink:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(31,28,22,.3); }
-#nm .btn-ghost { border: 1.5px solid rgba(31,28,22,.18); }
-#nm .btn-ghost:hover { border-color: var(--ink); }
-#nm .btn-sm { padding: 9px 16px; font-size: 14px; }
+#nm .nm-btn-ink { background: var(--ink); color: var(--paper); box-shadow: 0 6px 20px rgba(31,28,22,.25); }
+#nm .nm-btn-ink:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(31,28,22,.3); }
+#nm .nm-btn-ghost { border: 1.5px solid rgba(31,28,22,.18); color: var(--ink); background: transparent; }
+#nm .nm-btn-ghost:hover { border-color: var(--ink); }
+#nm .nm-btn-sm { padding: 9px 16px; font-size: 14px; }
 
 /* ---------- Hero ---------- */
-#nm .hero { position: relative; padding: 70px 0 40px; }
-#nm .hero-grid { display: grid; grid-template-columns: 1fr; gap: 50px; text-align: center; }
-#nm .eyebrow {
+#nm .nm-hero { position: relative; padding: 70px 0 40px; }
+#nm .nm-hero-grid { display: grid; grid-template-columns: 1fr; gap: 50px; text-align: center; }
+#nm .nm-eyebrow {
   display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 26px;
   font-family: var(--mono); font-size: 13px; color: var(--ink-2);
   padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line);
 }
-#nm .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 4px rgba(47,191,113,.18); }
+#nm .nm-eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 4px rgba(47,191,113,.18); }
 #nm h1.headline {
   font-family: var(--serif); font-weight: 400; letter-spacing: -.02em;
   font-size: clamp(52px, 9vw, 124px); line-height: .95;
@@ -100,7 +100,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 @keyframes nm-swipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 #nm .sub { max-width: 640px; margin: 26px auto 0; font-size: clamp(17px, 2vw, 20px); color: var(--ink-2); }
 #nm .cta-row { display: flex; gap: 12px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
-#nm .specs { margin-top: 16px; font-size: 13px; color: var(--ink-3); font-family: var(--mono); }
+#nm .nm-specs { margin-top: 16px; font-size: 13px; color: var(--ink-3); font-family: var(--mono); }
 
 /* annotations */
 #nm .note-hand { font-family: var(--hand); font-size: 26px; color: #c2410c; line-height: 1; position: absolute; pointer-events: none; }
@@ -179,8 +179,8 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 
 /* ---------- section headings ---------- */
 #nm section { position: relative; }
-#nm .sec { padding: 120px 0 40px; }
-#nm .sec-head { max-width: 760px; margin-bottom: 54px; }
+#nm .nm-sec { padding: 120px 0 40px; }
+#nm .nm-sec-head { max-width: 760px; margin-bottom: 54px; }
 #nm .kicker { font-family: var(--mono); font-size: 13px; color: var(--gold-deep); letter-spacing: .04em; margin-bottom: 14px; display: block; }
 #nm h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 5.6vw, 72px); line-height: 1; letter-spacing: -.02em; }
 #nm h2 i { color: var(--gold-deep); }
@@ -341,7 +341,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 
 /* ---------- footer ---------- */
 #nm footer { border-top: 1px solid var(--line); padding: 40px 0 60px; font-size: 14px; color: var(--ink-3); }
-#nm footer .wrap { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+#nm footer .nm-wrap { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
 #nm footer .sig { font-family: var(--hand); font-size: 24px; color: var(--ink-2); }
 #nm footer nav { margin-left: auto; display: flex; gap: 20px; }
 #nm footer nav a:hover { color: var(--ink); }
@@ -365,7 +365,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   #nm .privacy { padding: 60px 28px; border-radius: 26px; }
   #nm .sticky-note, #nm .note-hand { display: none; }
   #nm .nav-links { display: none; }
-  #nm .nav .btn { margin-left: auto; }
+  #nm .nm-nav .nm-btn { margin-left: auto; }
   #nm .menubar-pill { right: 12px; }
 }
 @media (max-width: 560px) {
