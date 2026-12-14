@@ -123,10 +123,13 @@ final class SlashMenu {
     func handleKey(_ keyCode: Int) -> Bool? {
         switch keyCode {
         case 125: // down
-            model.selected = min(model.selected + 1, model.items.count - 1)
+            // Wraps around: past the last item comes back to the first.
+            guard !model.items.isEmpty else { return true }
+            model.selected = (model.selected + 1) % model.items.count
             return true
         case 126: // up
-            model.selected = max(model.selected - 1, 0)
+            guard !model.items.isEmpty else { return true }
+            model.selected = (model.selected - 1 + model.items.count) % model.items.count
             return true
         case 36, 76, 48: // return, enter, tab
             if model.items.indices.contains(model.selected) { pick(model.items[model.selected]) }
