@@ -51,8 +51,8 @@ enum Diagnostics {
         add("")
         add("Enabled: \(Prefs.enabled)")
         add("Accessibility trusted: \(AX.isTrusted)")
-        add("Keyboard monitor running: \(MarkdownController.shared.monitor.isRunning)")
-        add("Keys seen in Notes since launch: \(MarkdownController.shared.keysSeenInNotes)")
+        add("Watching Notes: \(MarkdownController.shared.observer.isRunning)")
+        add("Text changes seen in Notes since launch: \(MarkdownController.shared.textChangesSeen)")
         add("Full Disk Access: \(Permissions.fullDiskAccess)")
 
         let bridge = NotesBridge.shared

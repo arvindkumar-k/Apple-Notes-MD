@@ -50,7 +50,7 @@ The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, se
 
 | Permission | Why |
 | --- | --- |
-| Accessibility (required; on macOS 27 it is "System & App Protection Override › Choose Apps › Notes") | Read the marker you just typed and press Notes' Format menu items. Outside Notes, NoteMark only reacts to ⌥⌘M. |
+| Accessibility (required; on macOS 27 it is "System & App Protection Override › Choose Apps › Notes") | Read the marker you just typed and press Notes' Format menu items. NoteMark never monitors your keyboard; ⌥⌘M, ⌘S and ⌘R are ordinary shortcuts. Input Monitoring is not needed. |
 | Automation › Notes | Asked the first time you search or use a template, to list notes and open the one you pick. |
 | Full Disk Access (optional) | Only for backlinks: NoteMark opens Notes' database read-only. Everything else works without it. |
 
@@ -80,5 +80,5 @@ Check for Updates reads the GitHub "latest release" API for this repository (set
 ## How it works
 
 - `Sources/NoteMarkCore` holds the pure logic: which markers and inline patterns are recognised, slash command filtering, search matching and template expansion. It has unit tests.
-- `Sources/NoteMark` is the app. A session event tap notices keys typed in Notes. After a trigger key, NoteMark reads the current paragraph through the Accessibility API, removes the Markdown characters, and presses the matching Notes menu item. Menu items are found by their keyboard shortcut, so it works with any system language and keyboard layout, with English titles as a fallback.
+- `Sources/NoteMark` is the app. It never reads the keyboard: it subscribes to Notes' Accessibility notifications (text and selection changes), so it only needs permission to control Notes. When a trigger character appears before the caret, NoteMark reads the current paragraph through the Accessibility API, removes the Markdown characters, and presses the matching Notes menu item. Menu items are found by their keyboard shortcut, so it works with any system language and keyboard layout, with English titles as a fallback.
 - Search uses Notes' AppleScript dictionary. Backlinks scan Notes' SQLite database (read-only) for `applenotes:note/<id>` links.

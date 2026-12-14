@@ -46,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Log.write("launch: trusted=\(Permissions.accessibility)")
         if Permissions.accessibility {
             let ok = MarkdownController.shared.start()
-            Log.write("keyboard monitor started: \(ok)")
+            Log.write("watching Notes: \(ok)")
         } else {
             AX.requestTrust()
             showSettings(tab: .permissions)

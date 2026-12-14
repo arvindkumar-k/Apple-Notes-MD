@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 import NoteMarkCore
 
@@ -50,7 +51,29 @@ final class SlashMenu {
     func hide() {
         panel.orderOut(nil)
         element = nil
+        releaseKeys()
     }
+
+    /// While the menu is open, the arrow keys, Return, Tab and Escape belong to it.
+    /// They're claimed as hot keys, which needs no keyboard-monitoring permission.
+    private var keys: [HotKey] = []
+
+    private func grabKeys() {
+        guard keys.isEmpty else { return }
+        for code in [kVK_UpArrow, kVK_DownArrow, kVK_Return, kVK_ANSI_KeypadEnter, kVK_Tab, kVK_Escape] {
+            let keyCode = Self.legacyCode(code)
+            keys.append(HotKey(keyCode: code, modifiers: 0) { [weak self] in
+                _ = self?.handleKey(keyCode)
+            })
+        }
+    }
+
+    private func releaseKeys() {
+        keys.forEach { $0.unregister() }
+        keys.removeAll()
+    }
+
+    private static func legacyCode(_ code: Int) -> Int { code }
 
     private func apply(query: String) {
         let items = SlashCatalog.filter(allCommands, query: query)
@@ -65,6 +88,7 @@ final class SlashMenu {
         }
         panel.setFrame(frame.clamped(near: anchor.origin), display: true)
         panel.orderFrontRegardless()
+        grabKeys()
     }
 
     /// Re-reads what was typed after `/` and filters the list.

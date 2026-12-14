@@ -31,9 +31,9 @@ final class HealthMonitor {
         var found: [String] = []
         if !Permissions.accessibility {
             found.append("NoteMark can't control Notes. Allow it in Privacy & Security › Accessibility (on macOS 27: System & App Protection Override › Choose Apps › Notes), then reopen NoteMark.")
-        } else if !MarkdownController.shared.monitor.isRunning, Prefs.enabled {
+        } else if Prefs.enabled, NotesBridge.shared.notesApp != nil, !MarkdownController.shared.observer.isRunning {
             if !MarkdownController.shared.start() {
-                found.append("NoteMark couldn't watch the keyboard. Try quitting and reopening it.")
+                found.append("NoteMark couldn't watch Notes. Try quitting and reopening it.")
             }
         }
         if Permissions.accessibility, NotesBridge.shared.notesApp != nil {

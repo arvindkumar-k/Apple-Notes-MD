@@ -1,102 +1,138 @@
 import AppKit
+import Carbon.HIToolbox
 import NoteMarkCore
 
 /// Watches typing in Notes and turns Markdown into Notes formatting.
+///
+/// NoteMark doesn't read the keyboard. It listens for Accessibility
+/// notifications from Notes (text and selection changes), which only needs
+/// permission to control Notes itself.
 @MainActor
 final class MarkdownController {
     static let shared = MarkdownController()
 
-    let monitor = KeyMonitor()
+    let observer = NotesObserver()
     private let bridge = NotesBridge.shared
     private var busy = false
-    private(set) var keysSeenInNotes = 0
+    private(set) var textChangesSeen = 0
     /// Fallback when Notes doesn't report fonts: set while a code block we created is open.
     private var codeBlockOpen = false
-    private let settleDelay: UInt64 = 35_000_000
+    private var lastText: NSString = ""
+    private var notesShortcuts: [HotKey] = []
+    private var selectionTask: Task<Void, Never>?
+    private var mouseMonitor: Any?
+    private var started = false
 
     private init() {
-        monitor.handler = { [weak self] type, event in
-            self?.handle(type, event) ?? false
-        }
+        observer.onValueChanged = { [weak self] el in self?.valueChanged(el) }
+        observer.onSelectionChanged = { [weak self] el in self?.selectionChanged(el) }
+        observer.onFocusChanged = { [weak self] in self?.focusChanged() }
     }
 
     @discardableResult
-    func start() -> Bool { monitor.start() }
-
-    // MARK: Event routing
-
-    private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
-        guard Prefs.enabled else { return false }
-        switch type {
-        case .keyDown:
-            return keyDown(event)
-        case .keyUp:
-            if bridge.isNotesFrontmost, event.flags.contains(.maskShift), Prefs.formatBar {
-                scheduleSelectionCheck()
+    func start() -> Bool {
+        if !started {
+            started = true
+            mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { _ in
+                MainActor.assumeIsolated { MarkdownController.shared.mouseDown() }
             }
-        case .leftMouseDown:
-            let p = NSEvent.mouseLocation
-            if FormatBar.shared.isVisible && !FormatBar.shared.contains(p) { FormatBar.shared.hide() }
-            if SlashMenu.shared.isVisible && !SlashMenu.shared.contains(p) { SlashMenu.shared.hide() }
-        case .leftMouseUp:
-            if bridge.isNotesFrontmost, Prefs.formatBar, !FormatBar.shared.contains(NSEvent.mouseLocation) {
-                scheduleSelectionCheck()
+            let nc = NSWorkspace.shared.notificationCenter
+            for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
+                nc.addObserver(forName: name, object: nil, queue: .main) { _ in
+                    MainActor.assumeIsolated { MarkdownController.shared.updateShortcuts() }
+                }
             }
-        default:
-            break
+            NotificationCenter.default.addObserver(forName: .prefsChanged, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { MarkdownController.shared.updateShortcuts() }
+            }
         }
-        return false
+        observer.start()
+        refreshSnapshot()
+        updateShortcuts()
+        return observer.isRunning || bridge.notesApp == nil
     }
 
-    private func keyDown(_ event: CGEvent) -> Bool {
-        let keyCode = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        let flags = event.flags
+    // MARK: ⌘S / ⌘R inside Notes
 
-        if SlashMenu.shared.isVisible, let swallow = SlashMenu.shared.handleKey(keyCode) {
-            if !swallow { scheduleSlashRefresh() }
-            return swallow
+    /// Shortcuts that only exist while Notes is the frontmost app.
+    func updateShortcuts() {
+        let want = Prefs.enabled && Prefs.searchShortcuts && bridge.isNotesFrontmost
+        if want && notesShortcuts.isEmpty {
+            notesShortcuts = [
+                HotKey(keyCode: kVK_ANSI_S, modifiers: cmdKey) { SearchPanel.shared.showSearch() },
+                HotKey(keyCode: kVK_ANSI_R, modifiers: cmdKey) { SearchPanel.shared.showBacklinks() },
+            ]
+        } else if !want && !notesShortcuts.isEmpty {
+            notesShortcuts.forEach { $0.unregister() }
+            notesShortcuts.removeAll()
         }
-        // Typing into NoteMark's own panels is not typing in a note.
-        if SearchPanel.shared.isVisible || FormatBar.shared.isEditingLink { return false }
-        guard bridge.isNotesFrontmost else { return false }
-        keysSeenInNotes += 1
+    }
+
+    // MARK: Notes notifications
+
+    private func refreshSnapshot() {
+        lastText = bridge.textState()?.text ?? ""
+    }
+
+    private func focusChanged() {
+        refreshSnapshot()
+        if SlashMenu.shared.isVisible { SlashMenu.shared.hide() }
+    }
+
+    private func mouseDown() {
+        let p = NSEvent.mouseLocation
+        if FormatBar.shared.isVisible && !FormatBar.shared.contains(p) && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
+        if SlashMenu.shared.isVisible && !SlashMenu.shared.contains(p) { SlashMenu.shared.hide() }
+    }
+
+    private func valueChanged(_ element: AXUIElement) {
+        guard let state = bridge.textState() else { return }
+        let old = lastText
+        lastText = state.text
+        guard Prefs.enabled, !busy else { return }
+        textChangesSeen += 1
+
+        if SlashMenu.shared.isVisible {
+            SlashMenu.shared.refreshQuery()
+            return
+        }
         if FormatBar.shared.isVisible && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
 
-        let ns = NSEvent(cgEvent: event)
-        let cmd = flags.contains(.maskCommand)
-        let others = flags.contains(.maskShift) || flags.contains(.maskAlternate) || flags.contains(.maskControl)
-        if cmd {
-            guard !others, Prefs.searchShortcuts else { return false }
-            switch ns?.charactersIgnoringModifiers?.lowercased() {
-            case "s":
-                SearchPanel.shared.showSearch()
-                return true
-            case "r":
-                SearchPanel.shared.showBacklinks()
-                return true
-            default:
-                return false
-            }
+        // Only react to a single character typed just before the caret.
+        let caret = state.selection.location
+        guard state.selection.length == 0, caret >= 1, caret <= state.text.length,
+              state.text.length == old.length + 1 else { return }
+        let ctx = min(caret - 1, 24)
+        if ctx > 0 {
+            let r = NSRange(location: caret - 1 - ctx, length: ctx)
+            guard r.upperBound <= old.length, old.substring(with: r) == state.text.substring(with: r) else { return }
         }
-        if flags.contains(.maskControl) { return false }
+        let typed = state.text.substring(with: NSRange(location: caret - 1, length: 1))
+        guard typed.count == 1, let ch = typed.first else { return }
 
-        if keyCode == 36 || keyCode == 76 { // Return / Enter
-            after { await self.returnPressed() }
-            return false
+        if ch == "\n" || ch == "\r" || ch == "\u{2028}" {
+            Log.write("return typed")
+            Task { @MainActor in await self.returnPressed() }
+        } else if MarkdownRules.triggerCharacters.contains(ch) {
+            Log.write("trigger \"\(ch)\"")
+            Task { @MainActor in await self.typed(ch) }
         }
-        guard let chars = ns?.characters, let ch = chars.last else { return false }
-        if MarkdownRules.triggerCharacters.contains(ch) {
-            Log.write("trigger key \"\(ch)\"")
-            after { await self.typed(ch) }
-        }
-        return false
     }
 
-    private func after(_ work: @escaping @MainActor () async -> Void) {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: settleDelay)
-            guard !self.busy else { return }
-            await work()
+    private func selectionChanged(_ element: AXUIElement) {
+        guard Prefs.enabled else { return }
+        if SlashMenu.shared.isVisible { SlashMenu.shared.refreshQuery() }
+        guard Prefs.formatBar, !busy, !FormatBar.shared.isEditingLink else { return }
+        selectionTask?.cancel()
+        selectionTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled, !self.busy else { return }
+            guard let state = self.bridge.textState(), state.selection.length > 0,
+                  let rect = self.bridge.bounds(for: state.selection, in: state.element) else {
+                if FormatBar.shared.isVisible && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
+                return
+            }
+            FormatBar.shared.show(above: rect, selection: state.selection, element: state.element)
         }
     }
 
@@ -126,7 +162,7 @@ final class MarkdownController {
 
     private func applyLineMarker(_ match: LineMarkerMatch, paragraphStart: Int, el: AXUIElement) async {
         busy = true
-        defer { busy = false }
+        defer { busy = false; refreshSnapshot() }
         let markerRange = NSRange(location: paragraphStart, length: match.length)
         switch match.action {
         case .block(let format, let checked):
@@ -150,7 +186,7 @@ final class MarkdownController {
 
     private func applyInline(_ m: InlineMatch, docRange: NSRange, el: AXUIElement) async {
         busy = true
-        defer { busy = false }
+        defer { busy = false; refreshSnapshot() }
         if case .link(let url) = m.kind, bridge.canResolve(.pasteAsMarkdown) {
             // Let Notes parse the link itself.
             bridge.replace(docRange, with: "", in: el)
@@ -185,7 +221,7 @@ final class MarkdownController {
         let mono = bridge.isMonospaced(at: previous.location, in: state.element) ?? codeBlockOpen
         guard mono else { return }
         busy = true
-        defer { busy = false }
+        defer { busy = false; refreshSnapshot() }
         // Undo the new line, then switch the empty line to Body.
         bridge.replace(NSRange(location: current.location - 1, length: 1), with: "", in: state.element)
         bridge.press(.body)
@@ -194,14 +230,10 @@ final class MarkdownController {
 
     // MARK: Slash menu
 
-    private func scheduleSlashRefresh() {
-        after { SlashMenu.shared.refreshQuery() }
-    }
-
     func runSlash(_ command: SlashCommand, slashLocation: Int, el: AXUIElement) async {
         guard let state = bridge.textState() else { return }
         busy = true
-        defer { busy = false }
+        defer { busy = false; refreshSnapshot() }
         let caret = state.selection.location
         if caret > slashLocation {
             bridge.replace(NSRange(location: slashLocation, length: caret - slashLocation), with: "", in: el)
@@ -221,21 +253,6 @@ final class MarkdownController {
             guard let html = await NotesLibrary.shared.body(ofNote: noteID) else { NSSound.beep(); return }
             let expanded = MarkdownRules.expandTemplate(html)
             bridge.paste(html: expanded, plain: expanded)
-        }
-    }
-
-    // MARK: Format bar
-
-    private func scheduleSelectionCheck() {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 60_000_000)
-            guard !self.busy, let state = self.bridge.textState() else { return }
-            if state.selection.length > 0,
-               let rect = self.bridge.bounds(for: state.selection, in: state.element) {
-                FormatBar.shared.show(above: rect, selection: state.selection, element: state.element)
-            } else {
-                FormatBar.shared.hide()
-            }
         }
     }
 }
