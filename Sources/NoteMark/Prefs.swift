@@ -32,6 +32,26 @@ enum Prefs {
         get { bool("searchShortcuts", default: true) }
         set { d.set(newValue, forKey: "searchShortcuts") }
     }
+    static var emoji: Bool {
+        get { bool("emoji", default: true) }
+        set { d.set(newValue, forKey: "emoji") }
+    }
+    static var titledLinks: Bool {
+        get { bool("titledLinks", default: true) }
+        set { d.set(newValue, forKey: "titledLinks") }
+    }
+    static var reminders: Bool {
+        get { bool("reminders", default: true) }
+        set { d.set(newValue, forKey: "reminders") }
+    }
+    static var reminderList: String {
+        get { d.string(forKey: "reminderList") ?? "" }
+        set { d.set(newValue, forKey: "reminderList") }
+    }
+    static var recentNoteIDs: [String] {
+        get { d.stringArray(forKey: "recentNoteIDs") ?? [] }
+        set { d.set(Array(newValue.prefix(30)), forKey: "recentNoteIDs") }
+    }
     static var templatesFolder: String {
         get { d.string(forKey: "templatesFolder") ?? "Templates" }
         set { d.set(newValue, forKey: "templatesFolder") }

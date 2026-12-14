@@ -22,6 +22,9 @@ final class SlashMenu {
         p.contentView = host
         return p
     }()
+    enum Mode { case slash, emoji }
+    private var mode: Mode = .slash
+    private var trigger: String { mode == .slash ? "/" : ":" }
     private var slashLocation = 0
     private var element: AXUIElement?
     private var allCommands: [SlashCommand] = SlashCatalog.builtIn
@@ -31,7 +34,19 @@ final class SlashMenu {
 
     func contains(_ p: NSPoint) -> Bool { panel.isVisible && panel.frame.contains(p) }
 
+    /// Emoji suggestions for `:name`, shown at the colon.
+    func showEmoji(colonLocation: Int, query: String, element: AXUIElement) {
+        mode = .emoji
+        slashLocation = colonLocation
+        self.element = element
+        model.onPick = { [weak self] cmd in self?.pick(cmd) }
+        anchor = NotesBridge.shared.bounds(for: NSRange(location: colonLocation, length: 1), in: element)
+            ?? NSRect(origin: NSEvent.mouseLocation, size: .zero)
+        apply(query: query)
+    }
+
     func show(slashLocation: Int, element: AXUIElement) {
+        mode = .slash
         self.slashLocation = slashLocation
         self.element = element
         model.onPick = { [weak self] cmd in self?.pick(cmd) }
@@ -77,7 +92,7 @@ final class SlashMenu {
     private static func legacyCode(_ code: Int) -> Int { code }
 
     private func apply(query: String) {
-        let items = SlashCatalog.filter(allCommands, query: query)
+        let items = mode == .slash ? SlashCatalog.filter(allCommands, query: query) : SlashCatalog.emojiCommands(query: query)
         guard !items.isEmpty else { hide(); return }
         model.items = items
         model.selected = 0
@@ -97,9 +112,10 @@ final class SlashMenu {
         guard isVisible, let state = NotesBridge.shared.textState() else { hide(); return }
         let caret = state.selection.location
         guard state.selection.length == 0, caret > slashLocation, slashLocation < state.text.length,
-              state.text.substring(with: NSRange(location: slashLocation, length: 1)) == "/" else { hide(); return }
+              state.text.substring(with: NSRange(location: slashLocation, length: 1)) == trigger else { hide(); return }
         let query = state.text.substring(with: NSRange(location: slashLocation + 1, length: caret - slashLocation - 1))
         if query.contains(where: { $0.isWhitespace || $0.isNewline }) { hide(); return }
+        if mode == .emoji && (query.count < 2 || query.contains(":")) { hide(); return }
         apply(query: query)
     }
 
@@ -145,9 +161,15 @@ struct SlashMenuView: View {
                 VStack(spacing: 2) {
                     ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
                         HStack(spacing: 10) {
-                            Image(systemName: item.symbol)
-                                .frame(width: 22)
-                                .foregroundStyle(index == model.selected ? .white : .secondary)
+                            Group {
+                                if case .insertEmoji(let e) = item.action {
+                                    Text(e).font(.system(size: 18))
+                                } else {
+                                    Image(systemName: item.symbol)
+                                        .foregroundStyle(index == model.selected ? .white : .secondary)
+                                }
+                            }
+                            .frame(width: 22)
                             Text(item.title)
                                 .foregroundStyle(index == model.selected ? .white : .primary)
                             Spacer()

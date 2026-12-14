@@ -110,6 +110,33 @@ final class NotesLibrary: @unchecked Sendable {
         }
     }
 
+    func refreshFolders(_ completion: (@MainActor ([NoteRecord]) -> Void)? = nil) {
+        queue.async {
+            var folders: [NoteRecord] = []
+            if let d = try? self.run("""
+            tell application "Notes"
+                return {id of every folder, name of every folder}
+            end tell
+            """) {
+                let ids = Self.strings(d.atIndex(1))
+                let names = Self.strings(d.atIndex(2))
+                folders = zip(ids, names).map { NoteRecord(id: $0.0, title: $0.1, text: "") }
+            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion?(folders) } }
+        }
+    }
+
+    func show(folderID: String) {
+        queue.async {
+            _ = try? self.run("""
+            tell application "Notes"
+                show folder id \(Self.quote(folderID))
+                activate
+            end tell
+            """)
+        }
+    }
+
     func show(noteID: String) {
         queue.async {
             _ = try? self.run("""

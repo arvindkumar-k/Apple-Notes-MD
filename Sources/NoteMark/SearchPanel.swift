@@ -3,14 +3,27 @@ import SwiftUI
 import NoteMarkCore
 
 struct ResultRow: Identifiable, Equatable {
-    let id: String      // Notes note id
+    enum Kind: Equatable { case note, folder, tag, command(String) }
+
+    let id: String      // Notes note or folder id, "#tag", or "cmd:…"
     let title: String
     let snippets: [SearchSnippet]
+    var kind: Kind = .note
+    var subtitle: String = ""
+
+    var symbol: String {
+        switch kind {
+        case .note: return "note.text"
+        case .folder: return "folder"
+        case .tag: return "number"
+        case .command: return "command"
+        }
+    }
 }
 
 @MainActor
 final class SearchModel: ObservableObject {
-    enum Mode { case search, backlinks }
+    enum Mode { case search, backlinks, palette }
 
     @Published var mode: Mode = .search
     @Published var query = ""
@@ -94,11 +107,74 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         case .search:
             let hits = NoteSearch.search(NotesLibrary.shared.cachedNotes, query: model.query)
             model.rows = hits.prefix(200).map { ResultRow(id: $0.note.id, title: $0.note.title, snippets: $0.snippets) }
+        case .palette:
+            model.rows = paletteRows()
         case .backlinks:
             let q = model.query.lowercased()
             model.rows = q.isEmpty ? backlinkRows : backlinkRows.filter { $0.title.lowercased().contains(q) }
         }
         model.selected = min(model.selected, max(model.rows.count - 1, 0))
+    }
+
+    // MARK: Jump palette (⌘J)
+
+    private var folders: [NoteRecord] = []
+
+    func showPalette() {
+        model.mode = .palette
+        model.query = ""
+        model.heading = ""
+        model.message = nil
+        model.showFullDiskButton = false
+        model.selected = 0
+        filter()
+        present()
+        NotesLibrary.shared.refreshFolders { [weak self] f in
+            self?.folders = f
+            if self?.model.mode == .palette { self?.filter() }
+        }
+        NotesLibrary.shared.refreshIndex { [weak self] _, _ in
+            if self?.model.mode == .palette { self?.filter() }
+        }
+    }
+
+    private func paletteRows() -> [ResultRow] {
+        let q = model.query
+        let notes = NotesLibrary.shared.cachedNotes
+        let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var rows: [(Int, Int, ResultRow)] = [] // (score, group order, row)
+
+        let recents = Prefs.recentNoteIDs.compactMap { byID[$0] }
+        let recentIDs = Set(recents.map(\.id))
+        for (i, n) in recents.enumerated() {
+            let s = Palette.score(n.title, query: q)
+            if s > 0 { rows.append((s * 10 + 5, i, ResultRow(id: n.id, title: n.title, snippets: [], subtitle: "Recent"))) }
+        }
+        if !q.isEmpty {
+            for n in notes where !recentIDs.contains(n.id) {
+                let s = Palette.score(n.title, query: q)
+                if s > 0 { rows.append((s * 10, 100, ResultRow(id: n.id, title: n.title, snippets: [], subtitle: "Note"))) }
+            }
+        }
+        for f in folders {
+            let s = Palette.score(f.title, query: q)
+            if s > 0 { rows.append((s * 10 + (q.isEmpty ? 0 : 1), 200, ResultRow(id: f.id, title: f.title, snippets: [], kind: .folder, subtitle: "Folder"))) }
+        }
+        for t in Palette.tags(in: notes).prefix(50) {
+            let s = Palette.score(t.tag, query: q.hasPrefix("#") ? String(q.dropFirst()) : q)
+            if s > 0 { rows.append((s * 10 + (q.hasPrefix("#") ? 8 : 0), 300, ResultRow(id: "#" + t.tag, title: "#" + t.tag, snippets: [], kind: .tag, subtitle: "\(t.count) notes"))) }
+        }
+        let commands: [(String, String)] = [("search", "Search Notes"), ("backlinks", "Show Backlinks"), ("settings", "NoteMark Settings"), ("cheatsheet", "Markdown Cheat Sheet")]
+        for c in commands {
+            let s = Palette.score(c.1, query: q)
+            if s > 0 { rows.append((s * 10 - 1, 400, ResultRow(id: "cmd:" + c.0, title: c.1, snippets: [], kind: .command(c.0), subtitle: "Command"))) }
+        }
+        let sorted = q.isEmpty ? rows.sorted { $0.1 < $1.1 } : rows.sorted { $0.0 == $1.0 ? $0.1 < $1.1 : $0.0 > $1.0 }
+        return sorted.prefix(150).map { $0.2 }
+    }
+
+    static func remember(noteID: String) {
+        Prefs.recentNoteIDs = [noteID] + Prefs.recentNoteIDs.filter { $0 != noteID }
     }
 
     // MARK: Backlinks
@@ -145,8 +221,29 @@ final class SearchPanel: NSObject, NSWindowDelegate {
     }
 
     private func open(_ row: ResultRow) {
-        hide()
-        NotesLibrary.shared.show(noteID: row.id)
+        switch row.kind {
+        case .note:
+            hide()
+            Self.remember(noteID: row.id)
+            NotesLibrary.shared.show(noteID: row.id)
+        case .folder:
+            hide()
+            NotesLibrary.shared.show(folderID: row.id)
+        case .tag:
+            model.mode = .search
+            model.heading = "Search Notes"
+            model.query = row.title
+            filter()
+        case .command(let c):
+            hide()
+            switch c {
+            case "search": showSearch()
+            case "backlinks": showBacklinks()
+            case "settings": NoteMarkMain.delegate?.openSettings(.general)
+            case "cheatsheet": NoteMarkMain.delegate?.openSettings(.cheatSheet)
+            default: break
+            }
+        }
     }
 }
 
@@ -157,9 +254,9 @@ struct SearchView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: model.mode == .search ? "magnifyingglass" : "arrow.uturn.backward")
+                Image(systemName: model.mode == .search ? "magnifyingglass" : model.mode == .palette ? "arrow.right.circle" : "arrow.uturn.backward")
                     .foregroundStyle(.secondary)
-                TextField(model.mode == .search ? "Search every note…" : "Filter backlinks…", text: $model.query)
+                TextField(model.mode == .search ? "Search every note…" : model.mode == .palette ? "Jump to a note, folder, #tag or command…" : "Filter backlinks…", text: $model.query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 20))
                     .focused($focused)
@@ -201,7 +298,7 @@ struct SearchView: View {
                 }
             }
             HStack {
-                Text(model.mode == .search ? "\(model.rows.count) notes" : "\(model.rows.count) backlinks")
+                Text(model.mode == .search ? "\(model.rows.count) notes" : model.mode == .palette ? "\(model.rows.count) results" : "\(model.rows.count) backlinks")
                 Spacer()
                 Text("↩ open   ↑↓ move   esc close")
             }
@@ -230,7 +327,12 @@ private struct RowView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(row.title.isEmpty ? "Untitled" : row.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            HStack(spacing: 8) {
+                Image(systemName: row.symbol).foregroundStyle(.secondary).frame(width: 16)
+                Text(row.title.isEmpty ? "Untitled" : row.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Spacer()
+                if !row.subtitle.isEmpty { Text(row.subtitle).font(.caption).foregroundStyle(.secondary) }
+            }
             ForEach(row.snippets, id: \.self) { s in
                 Text(highlighted(s)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
             }

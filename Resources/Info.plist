@@ -30,6 +30,10 @@
     <true/>
     <key>NSAppleEventsUsageDescription</key>
     <string>NoteMark lists your notes for search and templates, and opens the note you pick. Your notes never leave your Mac.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>NoteMark adds a reminder when you end a line with a date, like “Call bank @tomorrow 3pm”.</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>NoteMark adds a reminder when you end a line with a date, like “Call bank @tomorrow 3pm”.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Free to use.</string>
     <key>NMUpdateFeedURL</key>

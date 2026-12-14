@@ -61,6 +61,7 @@ final class MarkdownController {
             notesShortcuts = [
                 HotKey(keyCode: kVK_ANSI_S, modifiers: cmdKey) { SearchPanel.shared.showSearch() },
                 HotKey(keyCode: kVK_ANSI_R, modifiers: cmdKey) { SearchPanel.shared.showBacklinks() },
+                HotKey(keyCode: kVK_ANSI_J, modifiers: cmdKey) { SearchPanel.shared.showPalette() },
             ]
         } else if !want && !notesShortcuts.isEmpty {
             notesShortcuts.forEach { $0.unregister() }
@@ -74,9 +75,19 @@ final class MarkdownController {
         lastText = bridge.textState()?.text ?? ""
     }
 
+    private var recentTask: Task<Void, Never>?
+
     private func focusChanged() {
         refreshSnapshot()
         if SlashMenu.shared.isVisible { SlashMenu.shared.hide() }
+        // Remember which note is open, for the ⌘J palette's recents.
+        recentTask?.cancel()
+        recentTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled, self.bridge.isNotesFrontmost,
+                  let id = await NotesLibrary.shared.currentNoteID() else { return }
+            SearchPanel.remember(noteID: id)
+        }
     }
 
     private func mouseDown() {
@@ -94,14 +105,27 @@ final class MarkdownController {
 
         if SlashMenu.shared.isVisible {
             SlashMenu.shared.refreshQuery()
-            return
+            if SlashMenu.shared.isVisible { return }
         }
         if FormatBar.shared.isVisible && !FormatBar.shared.isEditingLink { FormatBar.shared.hide() }
 
-        // Only react to a single character typed just before the caret.
         let caret = state.selection.location
-        guard state.selection.length == 0, caret >= 1, caret <= state.text.length,
-              state.text.length == old.length + 1 else { return }
+        let delta = state.text.length - old.length
+        guard state.selection.length == 0, caret >= 1, caret <= state.text.length, delta >= 1 else { return }
+
+        // Several characters at once: a paste. A bare URL becomes a titled link.
+        if delta > 1 {
+            guard Prefs.titledLinks, caret >= delta else { return }
+            let range = NSRange(location: caret - delta, length: delta)
+            let pasted = state.text.substring(with: range)
+            if LinkTools.isBareURL(pasted) {
+                let url = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+                Task { @MainActor in await self.titleLink(url: url, range: range, el: state.element) }
+            }
+            return
+        }
+
+        // Otherwise only react to a single character typed just before the caret.
         let ctx = min(caret - 1, 24)
         if ctx > 0 {
             let r = NSRange(location: caret - 1 - ctx, length: ctx)
@@ -112,7 +136,14 @@ final class MarkdownController {
 
         if ch == "\n" || ch == "\r" || ch == "\u{2028}" {
             Log.write("return typed")
-            Task { @MainActor in await self.returnPressed() }
+            Task { @MainActor in
+                if Prefs.reminders { await self.createReminderIfNeeded() }
+                await self.returnPressed()
+            }
+        } else if Prefs.emoji, ch.isLetter || ch.isNumber || ch == "_",
+                  let pp = MarkdownRules.paragraphPrefix(in: state.text, caret: caret),
+                  let q = EmojiCatalog.typingQuery(inPrefix: pp.prefix) {
+            SlashMenu.shared.showEmoji(colonLocation: pp.paragraph.location + q.colon, query: q.query, element: state.element)
         } else if MarkdownRules.triggerCharacters.contains(ch) {
             Log.write("trigger \"\(ch)\"")
             Task { @MainActor in await self.typed(ch) }
@@ -152,6 +183,13 @@ final class MarkdownController {
         }
         if ch == "/", Prefs.slashCommands, prefix == "/" || prefix.hasSuffix(" /") {
             SlashMenu.shared.show(slashLocation: caret - 1, element: state.element)
+            return
+        }
+        if ch == ":", Prefs.emoji, let hit = EmojiCatalog.closedShortcode(inPrefix: prefix) {
+            busy = true
+            bridge.replace(NSRange(location: para.location + hit.range.location, length: hit.range.length), with: hit.emoji, in: state.element)
+            busy = false
+            refreshSnapshot()
             return
         }
         if Prefs.inlineStyles, "*~=)".contains(ch), let m = MarkdownRules.inlineMatch(forPrefix: prefix) {
@@ -228,6 +266,51 @@ final class MarkdownController {
         codeBlockOpen = false
     }
 
+    // MARK: Pasted links
+
+    /// Replaces a pasted bare URL with a link whose text is the page title.
+    private func titleLink(url: String, range: NSRange, el: AXUIElement) async {
+        guard let title = await LinkTitleFetcher.title(for: url) else { return }
+        // Only if the URL is still where it was pasted.
+        guard let state = bridge.textState(), range.upperBound <= state.text.length,
+              state.text.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines) == url else { return }
+        busy = true
+        defer { busy = false; refreshSnapshot() }
+        Log.write("titled link: \(title)")
+        if bridge.canResolve(.pasteAsMarkdown) {
+            bridge.replace(range, with: "", in: el)
+            bridge.paste(plain: LinkTools.markdownLink(title: title, url: url), using: .pasteAsMarkdown)
+        } else {
+            bridge.replace(range, with: title, in: el)
+            await bridge.addLink(url: url, range: NSRange(location: range.location, length: (title as NSString).length), in: el)
+        }
+    }
+
+    // MARK: Reminders
+
+    /// After Return, a line ending in "@tomorrow 3pm" becomes an Apple Reminder.
+    private func createReminderIfNeeded() async {
+        guard let state = bridge.textState(), state.selection.length == 0 else { return }
+        let text = state.text
+        let current = text.paragraphRange(for: NSRange(location: state.selection.location, length: 0))
+        guard current.location > 0 else { return }
+        let previous = text.paragraphRange(for: NSRange(location: current.location - 1, length: 0))
+        let line = text.substring(with: previous)
+        guard let req = ReminderParser.parse(line), let due = ReminderService.date(from: req.when) else { return }
+        let noteTitle = text.substring(with: text.paragraphRange(for: NSRange(location: 0, length: 0)))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard await ReminderService.shared.add(title: req.title, due: due.date, hasTime: due.hasTime, noteTitle: noteTitle) else { return }
+        busy = true
+        defer { busy = false; refreshSnapshot() }
+        let label = " ⏰ " + ReminderService.label(for: due.date, hasTime: due.hasTime)
+        bridge.replace(NSRange(location: previous.location + req.tokenRange.location, length: req.tokenRange.length), with: label, in: state.element)
+        // Put the caret back on the new line.
+        if let s = bridge.textState() {
+            let delta = (label as NSString).length - req.tokenRange.length
+            bridge.select(NSRange(location: min(state.selection.location + delta, s.text.length), length: 0), in: state.element)
+        }
+    }
+
     // MARK: Slash menu
 
     func runSlash(_ command: SlashCommand, slashLocation: Int, el: AXUIElement) async {
@@ -247,6 +330,17 @@ final class MarkdownController {
             insertDivider(replacing: NSRange(location: sel.location, length: 0), el: el)
         case .insertDate:
             bridge.insert(MarkdownRules.expandTemplate("{{date}}"), in: el)
+        case .insertEmoji(let emoji):
+            bridge.insert(emoji, in: el)
+        case .callout(let emoji):
+            bridge.press(.blockQuote)
+            bridge.insert(emoji + " ", in: el)
+        case .collapseAll:
+            bridge.press(.collapseAll)
+        case .expandAll:
+            bridge.press(.expandAll)
+        case .emojiPicker:
+            if !bridge.press(.emojiAndSymbols) { NSApp.orderFrontCharacterPalette(nil) }
         case .linkNote:
             // Typing ">>" opens Notes' own note-link picker.
             bridge.typeText(">")

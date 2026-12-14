@@ -183,6 +183,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         ])
     }
 
+    func openSettings(_ tab: SettingsTab) { showSettings(tab: tab) }
+
     private func showSettings(tab: SettingsTab) {
         settingsModel.refreshPermissions()
         settingsWindow?.close()

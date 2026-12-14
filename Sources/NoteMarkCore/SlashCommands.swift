@@ -6,6 +6,12 @@ public enum SlashAction: Equatable, Sendable {
     case insertDate
     case insertTime
     case linkNote
+    case insertEmoji(String)
+    /// Block quote starting with an emoji, like a Notion callout.
+    case callout(String)
+    case collapseAll
+    case expandAll
+    case emojiPicker
     case template(noteID: String)
 }
 
@@ -41,10 +47,25 @@ public enum SlashCatalog {
         .init(id: "quote", title: "Block Quote", subtitle: ">", symbol: "text.quote", action: .block(.blockQuote)),
         .init(id: "divider", title: "Divider", subtitle: "---", symbol: "minus", keywords: ["rule", "line", "hr"], action: .divider),
         .init(id: "table", title: "Table", subtitle: "Insert a table", symbol: "tablecells", action: .block(.table)),
+        .init(id: "toggle", title: "Toggle Section", subtitle: "Collapsible", symbol: "chevron.right.square", keywords: ["collapse", "fold", "section"], action: .block(.heading)),
+        .init(id: "collapseall", title: "Collapse All Sections", subtitle: "Fold", symbol: "rectangle.compress.vertical", keywords: ["toggle", "fold"], action: .collapseAll),
+        .init(id: "expandall", title: "Expand All Sections", subtitle: "Unfold", symbol: "rectangle.expand.vertical", keywords: ["toggle", "unfold"], action: .expandAll),
+        .init(id: "callout", title: "Callout", subtitle: "💡", symbol: "lightbulb", keywords: ["tip", "box"], action: .callout("💡")),
+        .init(id: "callout-warning", title: "Warning Callout", subtitle: "⚠️", symbol: "exclamationmark.triangle", keywords: ["callout", "caution"], action: .callout("⚠️")),
+        .init(id: "callout-info", title: "Info Callout", subtitle: "ℹ️", symbol: "info.circle", keywords: ["callout", "note"], action: .callout("ℹ️")),
+        .init(id: "callout-success", title: "Success Callout", subtitle: "✅", symbol: "checkmark.seal", keywords: ["callout", "done"], action: .callout("✅")),
+        .init(id: "emoji", title: "Emoji", subtitle: ":name", symbol: "face.smiling", keywords: ["emoji", "smiley"], action: .emojiPicker),
         .init(id: "link", title: "Link to Note", subtitle: ">>", symbol: "link", keywords: ["note", "backlink", "wiki"], action: .linkNote),
         .init(id: "date", title: "Today's Date", subtitle: "Insert the date", symbol: "calendar", keywords: ["today"], action: .insertDate),
         .init(id: "time", title: "Current Time", subtitle: "Insert the time", symbol: "clock", keywords: ["now"], action: .insertTime),
     ]
+
+    public static func emojiCommands(query: String) -> [SlashCommand] {
+        EmojiCatalog.search(query).map {
+            .init(id: "emoji:" + $0.name, title: $0.name.replacingOccurrences(of: "_", with: " "),
+                  subtitle: ":\($0.name):", symbol: "", action: .insertEmoji($0.emoji))
+        }
+    }
 
     public static func templateCommand(noteID: String, name: String) -> SlashCommand {
         .init(id: "template:" + noteID, title: name, subtitle: "Template", symbol: "doc.on.doc", keywords: ["template"], action: .template(noteID: noteID))

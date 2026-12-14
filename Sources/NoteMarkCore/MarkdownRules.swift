@@ -39,7 +39,7 @@ public struct InlineMatch: Equatable, Sendable {
 
 public enum MarkdownRules {
     /// Characters that can complete an inline expression or a marker.
-    public static let triggerCharacters: Set<Character> = [" ", "*", "~", "=", ")", "/"]
+    public static let triggerCharacters: Set<Character> = [" ", "*", "~", "=", ")", "/", ":"]
 
     /// The text drawn for `---`. Notes has no native rule, so a row of
     /// box-drawing characters stands in for it.

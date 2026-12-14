@@ -41,6 +41,9 @@ struct NotesCommand: Hashable {
     static let addLink = NotesCommand("Add Link", key: "K", modifiers: 0, titles: ["Add Link…", "Add Link...", "Add Link", "Edit Link…"])
     static let paste = NotesCommand("Paste", key: "V", modifiers: 0, titles: ["Paste"])
     static let highlight = NotesCommand("Highlight", key: nil, titles: ["Highlight"])
+    static let collapseAll = NotesCommand("Collapse All Sections", key: nil, titles: ["Collapse All Sections"])
+    static let expandAll = NotesCommand("Expand All Sections", key: nil, titles: ["Expand All Sections"])
+    static let emojiAndSymbols = NotesCommand("Emoji & Symbols", key: nil, titles: ["Emoji & Symbols", "Emoji &amp; Symbols"])
     /// Newer Notes versions (macOS 27) have these natively.
     static let insertDivider = NotesCommand("Insert Divider Line", key: nil, titles: ["Insert Divider Line", "Insert Divider"])
     static let pasteAsMarkdown = NotesCommand("Paste as Markdown", key: nil, titles: ["Paste as Markdown"])

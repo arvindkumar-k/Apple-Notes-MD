@@ -12,6 +12,10 @@ final class SettingsModel: ObservableObject {
     @Published var formatBar = Prefs.formatBar { didSet { Prefs.formatBar = formatBar } }
     @Published var searchShortcuts = Prefs.searchShortcuts { didSet { Prefs.searchShortcuts = searchShortcuts } }
     @Published var templatesFolder = Prefs.templatesFolder { didSet { Prefs.templatesFolder = templatesFolder } }
+    @Published var emoji = Prefs.emoji { didSet { Prefs.emoji = emoji } }
+    @Published var titledLinks = Prefs.titledLinks { didSet { Prefs.titledLinks = titledLinks } }
+    @Published var reminders = Prefs.reminders { didSet { Prefs.reminders = reminders } }
+    @Published var reminderList = Prefs.reminderList { didSet { Prefs.reminderList = reminderList } }
     @Published var updateChecks = Prefs.updateChecksAllowed ?? false { didSet { Prefs.updateChecksAllowed = updateChecks } }
     @Published var launchAtLogin = SMAppService.mainApp.status == .enabled {
         didSet {
@@ -61,7 +65,14 @@ struct SettingsView: View {
                 Toggle("Inline styles (**bold**, *italic*, ~~strike~~, ==highlight==, links)", isOn: $model.inlineStyles)
                 Toggle("Slash commands ( / )", isOn: $model.slashCommands)
                 Toggle("Format bar on selected text", isOn: $model.formatBar)
-                Toggle("⌘S search and ⌘R backlinks inside Notes", isOn: $model.searchShortcuts)
+                Toggle("⌘S search, ⌘R backlinks and ⌘J jump inside Notes", isOn: $model.searchShortcuts)
+                Toggle("Emoji (:name and :name:)", isOn: $model.emoji)
+                Toggle("Pasted URLs become links with the page title", isOn: $model.titledLinks)
+            }
+            Section("Reminders") {
+                Toggle("Lines ending in @date add an Apple Reminder", isOn: $model.reminders)
+                TextField("Reminders list (blank = default)", text: $model.reminderList)
+                Text("Example: “Call bank @tomorrow 3pm”, then Return.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Templates") {
                 TextField("Templates folder in Notes", text: $model.templatesFolder)
@@ -136,7 +147,13 @@ struct CheatSheet: View {
         ("~~strike~~", "Strikethrough"),
         ("==highlight==", "Highlight"),
         ("[name](url)", "Link"),
-        ("/", "Slash commands and templates"),
+        ("/", "Slash commands, callouts, toggles and templates"),
+        (":fire", "Emoji picker (↑↓ and Return)"),
+        (":tada:", "Emoji, converted right away"),
+        (">>", "Link to another note"),
+        ("Paste a URL", "Link titled with the page name"),
+        ("task @tomorrow 3pm ↩", "Apple Reminder"),
+        ("⌘J in Notes", "Jump to a note, folder, #tag or command"),
         ("⌘S in Notes", "Search inside Notes"),
         ("⌥⌘M anywhere", "Search from any app"),
         ("⌘R in Notes", "Backlinks to the open note"),
