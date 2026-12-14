@@ -552,10 +552,18 @@ final class NotesBridge {
             Log.write("highlight: read-back: no attributed string"); return nil
         }
         var keys = Set<String>()
+        var styleNames = Set<String>()
         var found: NSColor?
         attr.enumerateAttributes(in: NSRange(location: 0, length: attr.length)) { attrs, _, stop in
             for (k, value) in attrs {
                 keys.insert(k.rawValue)
+                if k.rawValue == "AXStyleName", let style = value as? String {
+                    styleNames.insert(style)
+                    let l = style.lowercased()
+                    if let c = HighlightColor.allCases.first(where: { l.contains($0.rawValue.lowercased()) }) {
+                        found = c.swatch; stop.pointee = true; return
+                    }
+                }
                 let name = k.rawValue.lowercased()
                 guard name.contains("background") || name.contains("highlight") || name.contains("emphasis") else { continue }
                 let obj = value as AnyObject
@@ -567,7 +575,7 @@ final class NotesBridge {
         if let found {
             Log.write("highlight: read-back colour \(found.hexString ?? "?") → \(HighlightColor.nearest(to: found)?.rawValue ?? "unmatched")")
         } else {
-            Log.write("highlight: read-back found no colour; attributes: \(keys.sorted().joined(separator: ", "))")
+            Log.write("highlight: read-back found no colour; attributes: \(keys.sorted().joined(separator: ", ")); style names: \(styleNames.sorted().joined(separator: " / "))")
         }
         return found
     }

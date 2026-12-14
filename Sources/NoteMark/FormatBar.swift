@@ -112,7 +112,6 @@ final class FormatBar {
                 var waited = 0
                 while isOpen() && waited < 120 { // up to 30 s
                     try? await Task.sleep(nanoseconds: 250_000_000)
-                    self.rememberHighlightColour()
                     waited += 1
                 }
                 self.rememberHighlightColour()
