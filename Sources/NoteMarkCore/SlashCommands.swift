@@ -5,6 +5,7 @@ public enum SlashAction: Equatable, Sendable {
     case divider
     case insertDate
     case insertTime
+    case linkNote
     case template(noteID: String)
 }
 
@@ -40,6 +41,7 @@ public enum SlashCatalog {
         .init(id: "quote", title: "Block Quote", subtitle: ">", symbol: "text.quote", action: .block(.blockQuote)),
         .init(id: "divider", title: "Divider", subtitle: "---", symbol: "minus", keywords: ["rule", "line", "hr"], action: .divider),
         .init(id: "table", title: "Table", subtitle: "Insert a table", symbol: "tablecells", action: .block(.table)),
+        .init(id: "link", title: "Link to Note", subtitle: ">>", symbol: "link", keywords: ["note", "backlink", "wiki"], action: .linkNote),
         .init(id: "date", title: "Today's Date", subtitle: "Insert the date", symbol: "calendar", keywords: ["today"], action: .insertDate),
         .init(id: "time", title: "Current Time", subtitle: "Insert the time", symbol: "clock", keywords: ["now"], action: .insertTime),
     ]

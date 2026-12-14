@@ -41,6 +41,7 @@ With the Korean input source, `₩₩₩` works like ```` ``` ````.
 - **⌘S** in Notes: search every note. Only notes containing every word you type are shown, with each match in context.
 - **⌥⌘M** anywhere: the same search over whatever app you're in. Return opens the note in Notes.
 - **⌘R** in Notes: backlinks, the notes that link to the one you're reading.
+- **Linking notes**: type `>>` (Notes' own note-link picker) or choose **Link to Note** in the `/` menu. ⌘R then lists every note linking back.
 - **/** in a note: slash commands (Title, Heading, Checklist, Code Block, Quote, Divider, Table, date, time…) and your templates. Every note in a Notes folder called **Templates** becomes a template; `{{date}}` and `{{time}}` are filled in when you insert it.
 - **Select text**: a format bar appears with bold, italic, underline, strikethrough, link, and highlight in five colors (purple, pink, orange, mint, blue).
 

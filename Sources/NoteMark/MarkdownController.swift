@@ -247,6 +247,10 @@ final class MarkdownController {
             insertDivider(replacing: NSRange(location: sel.location, length: 0), el: el)
         case .insertDate:
             bridge.insert(MarkdownRules.expandTemplate("{{date}}"), in: el)
+        case .linkNote:
+            // Typing ">>" opens Notes' own note-link picker.
+            bridge.typeText(">")
+            bridge.typeText(">")
         case .insertTime:
             bridge.insert(MarkdownRules.expandTemplate("{{time}}"), in: el)
         case .template(let noteID):
