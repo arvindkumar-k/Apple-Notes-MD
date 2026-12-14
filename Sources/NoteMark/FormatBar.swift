@@ -96,8 +96,10 @@ final class FormatBar {
             let range = selection
             Task { @MainActor in
                 if !bridge.press(.highlight) { HealthMonitor.shared.reportFailure("Highlight") }
-                try? await Task.sleep(nanoseconds: 150_000_000)
-                self.rememberHighlightColour()
+                for _ in 0..<4 { // Notes can take a moment to report the new colour
+                    try? await Task.sleep(nanoseconds: 150_000_000)
+                    if self.rememberHighlightColour() { break }
+                }
                 bridge.select(NSRange(location: range.upperBound, length: 0), in: element)
             }
             hide()
@@ -121,11 +123,13 @@ final class FormatBar {
     }
 
     /// Reads the selection's highlight colour back from Notes and remembers it.
-    private func rememberHighlightColour() {
-        guard let c = NotesBridge.shared.selectionHighlightColor(), let hex = c.hexString else { return }
+    @discardableResult
+    private func rememberHighlightColour() -> Bool {
+        guard let c = NotesBridge.shared.selectionHighlightColor(), let hex = c.hexString else { return false }
         if Prefs.notesHighlightHex != hex { Log.write("highlight: Notes' colour is now \(hex)") }
         Prefs.notesHighlightHex = hex
         model.highlightColor = c
+        return true
     }
 
     // MARK: Link

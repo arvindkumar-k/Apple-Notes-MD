@@ -538,17 +538,38 @@ final class NotesBridge {
         return true
     }
 
-    /// The highlight colour of the first selected character, or nil when it isn't highlighted.
+    /// The highlight colour of the selected text, or nil when it isn't highlighted.
     func selectionHighlightColor() -> NSColor? {
-        guard let el = focusedTextArea(), let sel = AX.range(el, kAXSelectedTextRangeAttribute as String), sel.length > 0,
-              let param = AX.axRange(NSRange(location: sel.location, length: 1)),
+        guard let el = focusedTextArea(), let sel = AX.range(el, kAXSelectedTextRangeAttribute as String) else {
+            Log.write("highlight: read-back: no focused text or selection"); return nil
+        }
+        // A collapsed caret right after highlighted text: look at the character before it.
+        let probe = sel.length > 0 ? NSRange(location: sel.location, length: min(sel.length, 40))
+                                   : NSRange(location: max(0, sel.location - 1), length: 1)
+        guard let param = AX.axRange(probe),
               let v = AX.parameterized(el, kAXAttributedStringForRangeParameterizedAttribute as String, param),
-              let attr = v as? NSAttributedString, attr.length > 0 else { return nil }
-        let key = NSAttributedString.Key(kAXBackgroundColorTextAttribute.takeUnretainedValue() as String)
-        guard let raw = attr.attribute(key, at: 0, effectiveRange: nil) else { return nil }
-        let obj = raw as AnyObject
-        if CFGetTypeID(obj) == CGColor.typeID { return NSColor(cgColor: obj as! CGColor) }
-        return obj as? NSColor
+              let attr = v as? NSAttributedString, attr.length > 0 else {
+            Log.write("highlight: read-back: no attributed string"); return nil
+        }
+        var keys = Set<String>()
+        var found: NSColor?
+        attr.enumerateAttributes(in: NSRange(location: 0, length: attr.length)) { attrs, _, stop in
+            for (k, value) in attrs {
+                keys.insert(k.rawValue)
+                let name = k.rawValue.lowercased()
+                guard name.contains("background") || name.contains("highlight") || name.contains("emphasis") else { continue }
+                let obj = value as AnyObject
+                if CFGetTypeID(obj) == CGColor.typeID { found = NSColor(cgColor: obj as! CGColor) }
+                else if let c = obj as? NSColor { found = c }
+                if found != nil { stop.pointee = true; return }
+            }
+        }
+        if let found {
+            Log.write("highlight: read-back colour \(found.hexString ?? "?") → \(HighlightColor.nearest(to: found)?.rawValue ?? "unmatched")")
+        } else {
+            Log.write("highlight: read-back found no colour; attributes: \(keys.sorted().joined(separator: ", "))")
+        }
+        return found
     }
 
     /// Opens Notes' Aa text-styles panel, where the user can pick a highlight colour.
