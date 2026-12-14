@@ -428,31 +428,27 @@ final class NotesBridge {
         if let dot {
             AX.press(dot)
             try? await Task.sleep(nanoseconds: 300_000_000)
-            let menuItems = all(in: app, maxNodes: 6000).filter { AX.role($0) == (kAXMenuItemRole as String) }
-                .filter { el in
-                    // Only items of the pop-up menu, not the menu bar.
-                    var p: AXUIElement? = el
-                    for _ in 0..<4 { p = p.flatMap { AX.element($0, kAXParentAttribute as String) } }
-                    return p.map { AX.role($0) != (kAXMenuBarRole as String) } ?? true
-                }
-            let popupItems = menuItems.filter { el in
-                guard let parent = AX.element(el, kAXParentAttribute as String),
-                      let grand = AX.element(parent, kAXParentAttribute as String) else { return true }
-                return AX.role(grand) != (kAXMenuBarItemRole as String) && AX.role(grand) != (kAXMenuBarRole as String)
-            }
-            Log.write("highlight: colour menu items: " + popupItems.prefix(12).map(describe).joined(separator: ", "))
+            // Only look at the menu that belongs to the colour button itself.
+            let menus = AX.children(dot).filter { AX.role($0) == (kAXMenuRole as String) }
+            let items = menus.flatMap { all(in: $0, maxNodes: 200) }
+                .filter { AX.role($0) == (kAXMenuItemRole as String) }
+                .filter { !self.label($0).lowercased().contains("recentitem") }
+            Log.write("highlight: colour menu items: " + items.map(describe).joined(separator: ", "))
             let name = color.rawValue.lowercased()
-            if let item = popupItems.first(where: { self.label($0).lowercased().contains(name) }) {
+            if let item = items.first(where: { el in
+                let l = self.label(el).lowercased()
+                return l == name || l.hasPrefix(name + " ") || l.hasPrefix(name + " |") || l.contains(name + " highlight")
+            }) {
                 picked = AX.press(item)
-            } else {
-                // Unlabelled swatches: Notes lists them as Purple, Pink, Orange, Mint, Blue.
-                let swatches = popupItems.filter { AX.bool($0, kAXEnabledAttribute as String) != false }
-                if let idx = HighlightColor.allCases.firstIndex(of: color), swatches.count >= 5 {
-                    let offset = swatches.count - 5 >= 1 && self.label(swatches[0]).lowercased().contains("none") ? 1 : 0
-                    if idx + offset < swatches.count { picked = AX.press(swatches[idx + offset]) }
-                }
+            } else if items.count == 5 || items.count == 6,
+                      let idx = HighlightColor.allCases.firstIndex(of: color) {
+                // Unlabelled swatches, in Notes' order: (None,) Purple, Pink, Orange, Mint, Blue.
+                picked = AX.press(items[idx + items.count - 5])
             }
-            if !picked { postKey(53) } // close the colour menu
+            if !picked {
+                Log.write("highlight: \(color.rawValue) not found in the colour button's menu")
+                if let menu = menus.first { AXUIElementPerformAction(menu, kAXCancelAction as CFString) }
+            }
             try? await Task.sleep(nanoseconds: 200_000_000)
         } else {
             Log.write("highlight: no colour control in the popover")
