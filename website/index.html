@@ -270,6 +270,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 #nm .fbar button:hover { background: #3d382d; }
 #nm .fbar .sw { width: 22px; height: 22px; border-radius: 50%; margin: 6px; border: 2px solid transparent; }
 #nm .fbar .sw.on { border-color: #fff; }
+#nm .fbar .sw.wheel { background: conic-gradient(#ff6b6b, #ffd93d, #6bff95, #6bc8ff, #b76bff, #ff6bd5, #ff6b6b); }
 #nm .fbar .sep { width: 1px; background: #4a4436; margin: 6px 4px; }
 #nm .paint-demo { margin-top: 18px; font-size: 22px; font-weight: 700; }
 #nm .paint-demo span { transition: background .3s; border-radius: 4px; padding: 0 4px; }
@@ -578,13 +579,13 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       </div>
 
       <div class="tile t-f rv">
-        <h3>A format bar with five highlighters</h3>
-        <p>Select text and a little bar appears: bold, italic, underline, strikethrough, link, and highlight in purple, pink, orange, mint or blue.</p>
+        <h3>A format bar right at your pointer</h3>
+        <p>Select text and a little bar pops up where your pointer is: bold, italic, underline, strikethrough, link, and highlight in Notes' current highlight color. The color wheel opens Notes' own color panel to pick another.</p>
         <div class="fbar" id="fbar">
           <button title="Bold">B</button><button title="Italic" style="font-style:italic;font-family:var(--serif);font-size:19px">I</button><button title="Underline" style="text-decoration:underline">U</button><button title="Strikethrough" style="text-decoration:line-through">S</button><button title="Link">🔗</button>
           <span class="sep"></span>
         </div>
-        <div class="paint-demo">Pick a color, <span id="paint">paint this line</span>.</div>
+        <div class="paint-demo">Spin the wheel, <span id="paint">paint this line</span>.</div>
       </div>
 
       <div class="tile t-g rv">
@@ -894,18 +895,18 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   }
   drawSlash(); setInterval(drawSlash, 1600);
 
-  /* ---- format bar paint ---- */
-  var colors = [['purple', '#d9c8ff'], ['pink', '#ffc8e1'], ['orange', '#ffd5a8'], ['mint', '#bdf0d8'], ['blue', '#c4dcff']];
+  /* ---- format bar paint: one highlight dot in the current color, plus a color wheel ---- */
+  var colors = [['mint', '#bdf0d8'], ['purple', '#d9c8ff'], ['pink', '#ffc8e1'], ['orange', '#ffd5a8'], ['blue', '#c4dcff']], ci = 0;
   var fbar = document.getElementById('fbar'), paint = document.getElementById('paint');
-  colors.forEach(function (c, i) {
-    var b = document.createElement('button');
-    b.className = 'sw' + (i === 3 ? ' on' : ''); b.style.background = c[1]; b.title = 'Highlight ' + c[0]; b.setAttribute('aria-label', 'Highlight ' + c[0]);
-    b.addEventListener('click', function () { fbar.querySelectorAll('.sw').forEach(function (s) { s.classList.remove('on'); }); b.classList.add('on'); paint.style.background = c[1]; });
-    b.addEventListener('mouseenter', function () { paint.style.background = c[1]; });
-    fbar.appendChild(b);
-  });
-  paint.style.background = colors[3][1];
-  fbar.addEventListener('mouseleave', function () { var on = fbar.querySelector('.sw.on'); paint.style.background = on.style.background; });
+  var dot = document.createElement('button');
+  dot.className = 'sw on'; dot.title = 'Highlight'; dot.setAttribute('aria-label', 'Highlight in the current color');
+  var wheel = document.createElement('button');
+  wheel.className = 'sw wheel'; wheel.title = 'Choose highlight color'; wheel.setAttribute('aria-label', 'Choose highlight color');
+  function setColor(i) { ci = i % colors.length; dot.style.background = colors[ci][1]; dot.title = 'Highlight (' + colors[ci][0] + ')'; }
+  dot.addEventListener('click', function () { paint.style.background = paint.style.background ? '' : colors[ci][1]; });
+  wheel.addEventListener('click', function () { setColor(ci + 1); paint.style.background = colors[ci][1]; });
+  fbar.appendChild(dot); fbar.appendChild(wheel);
+  setColor(0); paint.style.background = colors[0][1];
 
   /* ---- keycaps react to the real keyboard ---- */
   function caps(key, down) {

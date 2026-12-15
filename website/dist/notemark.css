@@ -257,6 +257,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 #nm .fbar button:hover { background: #3d382d; }
 #nm .fbar .sw { width: 22px; height: 22px; border-radius: 50%; margin: 6px; border: 2px solid transparent; }
 #nm .fbar .sw.on { border-color: #fff; }
+#nm .fbar .sw.wheel { background: conic-gradient(#ff6b6b, #ffd93d, #6bff95, #6bc8ff, #b76bff, #ff6bd5, #ff6b6b); }
 #nm .fbar .sep { width: 1px; background: #4a4436; margin: 6px 4px; }
 #nm .paint-demo { margin-top: 18px; font-size: 22px; font-weight: 700; }
 #nm .paint-demo span { transition: background .3s; border-radius: 4px; padding: 0 4px; }
