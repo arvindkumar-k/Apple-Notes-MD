@@ -123,10 +123,13 @@ final class SlashMenu {
     func handleKey(_ keyCode: Int) -> Bool? {
         switch keyCode {
         case 125: // down
-            model.selected = min(model.selected + 1, model.items.count - 1)
+            // Wraps around: past the last item comes back to the first.
+            guard !model.items.isEmpty else { return true }
+            model.selected = (model.selected + 1) % model.items.count
             return true
         case 126: // up
-            model.selected = max(model.selected - 1, 0)
+            guard !model.items.isEmpty else { return true }
+            model.selected = (model.selected - 1 + model.items.count) % model.items.count
             return true
         case 36, 76, 48: // return, enter, tab
             if model.items.indices.contains(model.selected) { pick(model.items[model.selected]) }
@@ -160,28 +163,30 @@ struct SlashMenuView: View {
             ScrollView {
                 VStack(spacing: 2) {
                     ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
+                        let selected = index == model.selected
                         HStack(spacing: 10) {
                             Group {
                                 if case .insertEmoji(let e) = item.action {
                                     Text(e).font(.system(size: 18))
                                 } else {
                                     Image(systemName: item.symbol)
-                                        .foregroundStyle(index == model.selected ? .white : .secondary)
+                                        .foregroundStyle(selected ? Theme.onSelection : Theme.muted)
                                 }
                             }
                             .frame(width: 22)
                             Text(item.title)
-                                .foregroundStyle(index == model.selected ? .white : .primary)
+                                .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                                .foregroundStyle(selected ? Theme.onSelection : Theme.paper)
                             Spacer()
                             Text(item.subtitle)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(index == model.selected ? .white.opacity(0.8) : .secondary)
+                                .font(Theme.mono)
+                                .foregroundStyle(selected ? Theme.onSelection.opacity(0.75) : Theme.gold)
                         }
                         .padding(.horizontal, 10)
                         .frame(height: 32)
                         .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(index == model.selected ? Color.accentColor : Color.clear)
+                            RoundedRectangle(cornerRadius: 7)
+                                .fill(selected ? Theme.selection : Color.clear)
                         )
                         .contentShape(Rectangle())
                         .onTapGesture { model.onPick?(item) }
@@ -190,11 +195,11 @@ struct SlashMenuView: View {
                 }
                 .padding(6)
             }
+            .scrollIndicators(.never)
             .onChange(of: model.selected) { _, newValue in
                 proxy.scrollTo(newValue)
             }
         }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary.opacity(0.1)))
+        .noteMarkCard()
     }
 }

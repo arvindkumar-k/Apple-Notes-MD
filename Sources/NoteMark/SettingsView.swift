@@ -26,6 +26,10 @@ final class SettingsModel: ObservableObject {
             }
         }
     }
+    @Published var formatBarItems = Set(Prefs.formatBarItems) {
+        didSet { Prefs.formatBarItems = Prefs.allFormatBarItems.filter { formatBarItems.contains($0) } }
+    }
+    @Published var inlineHighlight = Prefs.inlineHighlightColor { didSet { Prefs.inlineHighlightColor = inlineHighlight } }
     @Published var accessibility = Permissions.accessibility
     @Published var fullDisk = Permissions.fullDiskAccess
 
@@ -74,6 +78,23 @@ struct SettingsView: View {
                 TextField("Reminders list (blank = default)", text: $model.reminderList)
                 Text("Example: “Call bank @tomorrow 3pm”, then Return.").font(.caption).foregroundStyle(.secondary)
             }
+            Section("Format bar") {
+                Text("Choose what appears when you select text.").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 14) {
+                    ForEach(["bold", "italic", "underline", "strikethrough", "link"], id: \.self) { id in
+                        Toggle(isOn: binding(id)) {
+                            Image(systemName: id == "link" ? "link" : id).help(id.capitalized)
+                        }
+                        .toggleStyle(.button)
+                    }
+                }
+                Toggle("Highlight button (Notes' current colour) and colour wheel", isOn: binding("highlight"))
+            }
+            Section("==Highlight==") {
+                Picker("Colour for ==text==", selection: $model.inlineHighlight) {
+                    ForEach(HighlightColor.allCases, id: \.self) { c in Text(c.rawValue).tag(c.rawValue) }
+                }
+            }
             Section("Templates") {
                 TextField("Templates folder in Notes", text: $model.templatesFolder)
                 Text("Every note in this folder appears in the / menu. {{date}} and {{time}} are filled in when you insert one.")
@@ -85,6 +106,11 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func binding(_ id: String) -> Binding<Bool> {
+        Binding(get: { model.formatBarItems.contains(id) },
+                set: { on in if on { model.formatBarItems.insert(id) } else { model.formatBarItems.remove(id) } })
     }
 
     private var permissions: some View {

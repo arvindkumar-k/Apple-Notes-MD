@@ -290,64 +290,77 @@ struct SearchView: View {
     @ObservedObject var model: SearchModel
     @FocusState private var focused: Bool
 
+    private var placeholder: String {
+        switch model.mode {
+        case .search: return "Search every note…"
+        case .palette: return "Jump to a note, folder, #tag or command…"
+        case .backlinks: return "Filter backlinks…"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Image(systemName: model.mode == .search ? "magnifyingglass" : model.mode == .palette ? "arrow.right.circle" : "arrow.uturn.backward")
-                    .foregroundStyle(.secondary)
-                TextField(model.mode == .search ? "Search every note…" : model.mode == .palette ? "Jump to a note, folder, #tag or command…" : "Filter backlinks…", text: $model.query)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(Theme.gold)
+                TextField("", text: $model.query, prompt: Text(placeholder).foregroundStyle(Theme.muted))
                     .textFieldStyle(.plain)
                     .font(.system(size: 20))
+                    .foregroundStyle(Theme.paper)
                     .focused($focused)
                     .onSubmit { openSelected() }
                     .onChange(of: model.query) { _, _ in model.onQueryChange?() }
-                if model.loading { ProgressView().controlSize(.small) }
+                if model.loading { ProgressView().controlSize(.small).tint(Theme.gold) }
             }
             .padding(16)
-            Divider()
+            Rectangle().fill(Theme.line).frame(height: 1)
             if !model.heading.isEmpty && model.mode == .backlinks {
-                Text(model.heading).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                Text(model.heading).font(.headline).foregroundStyle(Theme.paper)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.top, 10)
             }
             if let message = model.message {
                 VStack(spacing: 10) {
-                    Text(message).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    Text(message).multilineTextAlignment(.center).foregroundStyle(Theme.muted)
                     if model.showFullDiskButton {
                         Button("Open Full Disk Access Settings") { Permissions.openFullDiskAccessSettings() }
+                            .tint(Theme.gold)
                     }
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity)
             }
             ScrollViewReader { proxy in
-                List(selection: Binding(get: { model.rows.indices.contains(model.selected) ? model.rows[model.selected].id : nil },
-                                        set: { id in if let i = model.rows.firstIndex(where: { $0.id == id }) { model.selected = i } })) {
-                    ForEach(model.rows) { row in
-                        RowView(row: row)
-                            .tag(row.id)
-                            .id(row.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture(count: 2) { model.onOpen?(row) }
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        ForEach(Array(model.rows.enumerated()), id: \.element.id) { index, row in
+                            RowView(row: row, selected: index == model.selected)
+                                .id(row.id)
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { model.onOpen?(row) }
+                                .onTapGesture { model.selected = index }
+                        }
                     }
+                    .padding(8)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
                 .onChange(of: model.selected) { _, i in
                     if model.rows.indices.contains(i) { proxy.scrollTo(model.rows[i].id) }
                 }
             }
+            Rectangle().fill(Theme.line).frame(height: 1)
             HStack {
                 Text(model.mode == .search ? "\(model.rows.count) notes" : model.mode == .palette ? "\(model.rows.count) results" : "\(model.rows.count) backlinks")
                 Spacer()
                 Text("↩ open   ↑↓ move   esc close")
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 16).padding(.vertical, 8)
+            .font(Theme.mono)
+            .foregroundStyle(Theme.muted)
+            .padding(.horizontal, 16).padding(.vertical, 9)
         }
         .frame(width: 640, height: 440)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.primary.opacity(0.1)))
+        .noteMarkCard(radius: 14)
         .onAppear { focused = true }
         .onChange(of: model.focusRequest) { _, _ in focused = true }
         .onKeyPress(.downArrow) { model.selected = min(model.selected + 1, max(model.rows.count - 1, 0)); return .handled }
@@ -364,28 +377,42 @@ struct SearchView: View {
 
 private struct RowView: View {
     let row: ResultRow
+    let selected: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
-                Image(systemName: row.symbol).foregroundStyle(.secondary).frame(width: 16)
-                Text(row.title.isEmpty ? "Untitled" : row.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Image(systemName: row.symbol)
+                    .foregroundStyle(selected ? Theme.onSelection : Theme.gold)
+                    .frame(width: 16)
+                Text(row.title.isEmpty ? "Untitled" : row.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(selected ? Theme.onSelection : Theme.paper)
+                    .lineLimit(1)
                 Spacer()
-                if !row.subtitle.isEmpty { Text(row.subtitle).font(.caption).foregroundStyle(.secondary) }
+                if !row.subtitle.isEmpty {
+                    Text(row.subtitle).font(Theme.mono).foregroundStyle(selected ? Theme.onSelection.opacity(0.7) : Theme.muted)
+                }
             }
             ForEach(row.snippets, id: \.self) { s in
-                Text(highlighted(s)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                Text(highlighted(s)).font(.system(size: 12)).lineLimit(1).padding(.leading, 24)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(selected ? Theme.selection : Color.clear))
     }
 
     private func highlighted(_ s: SearchSnippet) -> AttributedString {
-        let ns = NSMutableAttributedString(string: s.text)
+        var out = AttributedString(s.text)
+        out.foregroundColor = selected ? Theme.onSelection.opacity(0.75) : Theme.muted
+        let ns = s.text as NSString
         for r in s.matches where r.upperBound <= ns.length {
-            ns.addAttribute(.backgroundColor, value: NSColor.systemYellow.withAlphaComponent(0.45), range: r)
-            ns.addAttribute(.foregroundColor, value: NSColor.labelColor, range: r)
+            guard let range = Range(r, in: s.text), let ar = Range(range, in: out) else { continue }
+            out[ar].foregroundColor = selected ? Theme.onSelection : Theme.paper
+            out[ar].backgroundColor = selected ? Color.white.opacity(0.6) : Theme.gold.opacity(0.35)
         }
-        return (try? AttributedString(ns, including: \.appKit)) ?? AttributedString(s.text)
+        return out
     }
 }
