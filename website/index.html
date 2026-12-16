@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NoteMark · Markdown, melted into Apple Notes</title>
+<meta name="description" content="NoteMark is a free Mac menu bar app that turns Markdown you type in Apple Notes into real Notes formatting. Slash commands, search, backlinks, templates and more.">
+<meta property="og:title" content="NoteMark · Markdown, melted into Apple Notes">
+<meta property="og:description" content="Type Markdown in Apple Notes. Get real Notes formatting. Free for Mac.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Everything is scoped under #nm so the page can live inside any WordPress theme. */
+body:has(#nm) { margin: 0; background: #fbf7ea; }
+/* Undo the host theme's element and class rules (e.g. .nm-hero, .nm-eyebrow, .nm-specs) inside the page. */
+#nm :where(*:not(svg, svg *)), #nm :where(*:not(svg, svg *))::before, #nm :where(*:not(svg, svg *))::after { all: revert; }
+#nm, #nm * { box-sizing: border-box; margin: 0; padding: 0; }
+#nm {
+  --paper: #fbf7ea;
+  --paper-2: #f4eed9;
+  --ink: #1f1c16;
+  --ink-2: #5d5647;
+  --ink-3: #9b937f;
+  --line: #e6dec4;
+  --gold: #f2b800;
+  --gold-deep: #c99400;
+  --hl-purple: #d9c8ff;
+  --hl-pink: #ffc8e1;
+  --hl-orange: #ffd5a8;
+  --hl-mint: #bdf0d8;
+  --hl-blue: #c4dcff;
+  --serif: "Instrument Serif", "New York", Georgia, serif;
+  --hand: "Caveat", "Bradley Hand", cursive;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1.5;
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  position: relative;
+}
+#nm a { color: inherit; text-decoration: none; }
+#nm button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+#nm img, #nm svg { display: block; }
+#nm ::selection { background: var(--hl-mint); }
+
+/* Ruled paper background */
+#nm .ruled {
+  background-image:
+    linear-gradient(90deg, transparent 0 63px, rgba(226,120,120,.35) 63px 65px, transparent 65px),
+    repeating-linear-gradient(transparent 0 35px, var(--line) 35px 36px);
+}
+#nm .nm-wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+
+/* ---------- Nav ---------- */
+#nm .nm-nav {
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  background: rgba(251,247,234,.78);
+  border-bottom: 1px solid rgba(0,0,0,.05);
+}
+#nm .nm-nav .nm-wrap { display: flex; align-items: center; gap: 28px; height: 64px; }
+#nm .nm-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -.01em; font-size: 18px; }
+#nm .brand-mark {
+  width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+  background: linear-gradient(160deg, #ffd84a, var(--gold)); color: var(--ink);
+  font-family: var(--mono); font-weight: 600; font-size: 17px;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.12), 0 2px 6px rgba(201,148,0,.35);
+}
+#nm .nav-links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; color: var(--ink-2); }
+#nm .nav-links a:hover { color: var(--ink); }
+#nm .nm-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 12px 20px; border-radius: 999px; font-weight: 600; font-size: 15px;
+  transition: transform .15s ease, box-shadow .15s ease, background .15s;
+}
+#nm .nm-btn-ink { background: var(--ink); color: var(--paper); box-shadow: 0 6px 20px rgba(31,28,22,.25); }
+#nm .nm-btn-ink:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(31,28,22,.3); }
+#nm .nm-btn-ghost { border: 1.5px solid rgba(31,28,22,.18); color: var(--ink); background: transparent; }
+#nm .nm-btn-ghost:hover { border-color: var(--ink); }
+#nm .nm-btn-sm { padding: 9px 16px; font-size: 14px; }
+
+/* ---------- Hero ---------- */
+#nm .nm-hero { position: relative; padding: 70px 0 40px; }
+#nm .nm-hero-grid { display: grid; grid-template-columns: 1fr; gap: 50px; text-align: center; }
+#nm .nm-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0 auto 26px;
+  font-family: var(--mono); font-size: 13px; color: var(--ink-2);
+  padding: 6px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line);
+}
+#nm .nm-eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 4px rgba(47,191,113,.18); }
+#nm h1.headline {
+  font-family: var(--serif); font-weight: 400; letter-spacing: -.02em;
+  font-size: clamp(52px, 9vw, 124px); line-height: .95;
+}
+#nm .melt { position: relative; display: inline-block; font-style: normal; transition: font-style 0s; }
+#nm .melt .mk {
+  font-family: var(--mono); font-size: .5em; color: var(--gold-deep); vertical-align: .55em;
+  display: inline-block; transition: opacity .5s ease, transform .6s cubic-bezier(.5,-0.4,.6,1.4), max-width .6s ease;
+  max-width: 1.4em; overflow: hidden;
+}
+#nm .melt.done { font-style: italic; }
+#nm .melt.done .mk { opacity: 0; transform: translateY(40px) rotate(25deg); max-width: 0; }
+#nm .melt .word { position: relative; }
+#nm .melt.done .word::after {
+  content: ""; position: absolute; left: -4%; right: -4%; bottom: .08em; height: .32em; z-index: -1;
+  background: var(--hl-mint); border-radius: 4px; transform-origin: left; animation: nm-swipe .7s .3s ease both;
+}
+@keyframes nm-swipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+#nm .sub { max-width: 640px; margin: 26px auto 0; font-size: clamp(17px, 2vw, 20px); color: var(--ink-2); }
+#nm .cta-row { display: flex; gap: 12px; justify-content: center; margin-top: 32px; flex-wrap: wrap; }
+#nm .nm-specs { margin-top: 16px; font-size: 13px; color: var(--ink-3); font-family: var(--mono); }
+
+/* annotations */
+#nm .note-hand { font-family: var(--hand); font-size: 26px; color: #c2410c; line-height: 1; position: absolute; pointer-events: none; }
+#nm .note-hand svg { stroke: #c2410c; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+/* ---------- Mac window / Notes mock ---------- */
+#nm .stage { position: relative; margin: 0 auto; width: 100%; max-width: 1040px; }
+#nm .mac {
+  position: relative; border-radius: 14px; background: #fff; overflow: hidden; text-align: left;
+  box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 0 0 1px rgba(0,0,0,.08), 0 30px 80px -20px rgba(60,45,0,.35), 0 12px 30px -10px rgba(0,0,0,.18);
+}
+#nm .mac-bar { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #f6f4ee; border-bottom: 1px solid #e9e5d9; }
+#nm .tl { width: 12px; height: 12px; border-radius: 50%; }
+#nm .tl:nth-child(1){ background:#ff5f57 } #nm .tl:nth-child(2){ background:#febc2e } #nm .tl:nth-child(3){ background:#28c840 }
+#nm .mac-title { margin-left: 14px; font-size: 13px; color: #8a8474; font-weight: 600; }
+#nm .mac-tools { margin-left: auto; display: flex; gap: 14px; color: #a39d8c; font-size: 14px; }
+#nm .notes { display: grid; grid-template-columns: 190px 230px 1fr; min-height: 470px; }
+#nm .n-side { background: #f3f1ea; border-right: 1px solid #e8e4d8; padding: 14px 10px; font-size: 13px; }
+#nm .n-side h6 { font-size: 11px; color: #a09a89; text-transform: uppercase; letter-spacing: .06em; margin: 6px 8px 8px; font-weight: 600; }
+#nm .n-side .f { padding: 6px 8px; border-radius: 6px; display: flex; gap: 8px; align-items: center; color: #4a4536; }
+#nm .n-side .f.on { background: #e6d9a6; }
+#nm .n-side .f i { font-style: normal; color: var(--gold-deep); }
+#nm .n-side .f span:last-child { margin-left: auto; color: #aaa38f; }
+#nm .n-list { border-right: 1px solid #ece8dc; padding: 10px 8px; }
+#nm .n-item { padding: 10px 12px; border-radius: 8px; margin-bottom: 4px; }
+#nm .n-item b { display: block; font-size: 13.5px; }
+#nm .n-item small { font-size: 12px; color: #9a937f; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#nm .n-item.on { background: #f8e7a2; }
+#nm .n-edit { padding: 26px 34px 30px; position: relative; font-size: 15px; cursor: text; }
+#nm .n-date { text-align: center; font-size: 12px; color: #aaa38f; margin-bottom: 18px; }
+#nm .ed-line { min-height: 24px; white-space: pre-wrap; word-break: break-word; transition: background .3s; }
+#nm .ed-line.flash { animation: nm-flash .7s ease; }
+@keyframes nm-flash { 0% { background: rgba(242,184,0,.35); } 100% { background: transparent; } }
+#nm .ed-line.t-title { font-size: 26px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; margin: 2px 0 6px; }
+#nm .ed-line.t-h { font-size: 20px; font-weight: 700; margin: 8px 0 2px; }
+#nm .ed-line.t-sh { font-size: 16.5px; font-weight: 700; margin: 6px 0 0; }
+#nm .ed-line.t-check { padding-left: 28px; position: relative; }
+#nm .ed-line.t-check::before {
+  content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #c8c1ac;
+}
+#nm .ed-line.t-check.done { color: #a39d8c; }
+#nm .ed-line.t-check.done::before { background: var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; border-color: var(--gold); }
+#nm .ed-line.t-quote { border-left: 3px solid var(--gold); padding-left: 14px; color: #5d5647; }
+#nm .ed-line.t-code { font-family: var(--mono); font-size: 13.5px; background: #f5f2e8; padding: 2px 12px; }
+#nm .ed-line.t-hr { height: 20px; position: relative; }
+#nm .ed-line.t-hr::after { content:""; position:absolute; left:0; right:0; top:10px; height:1px; background:#d9d2bd; }
+#nm .ed-line.t-bullet { padding-left: 22px; position: relative; }
+#nm .ed-line.t-bullet::before { content: "•"; position: absolute; left: 6px; color: var(--ink-2); }
+#nm .ed-line mark { background: var(--hl-purple); border-radius: 3px; padding: 0 2px; color: inherit; }
+#nm .ed-line code { font-family: var(--mono); font-size: .9em; background: #f1ede1; padding: 1px 4px; border-radius: 4px; }
+#nm .ed-line a { color: #b7791f; text-decoration: underline; text-underline-offset: 2px; }
+#nm .ed-line .raw { color: var(--gold-deep); font-family: var(--mono); font-size: .92em; }
+#nm .caret { display: inline-block; width: 2px; height: 1.15em; background: var(--gold-deep); vertical-align: -0.2em; margin-left: 1px; animation: nm-blink 1s steps(1) infinite; }
+@keyframes nm-blink { 50% { opacity: 0; } }
+#nm .ed-input { position: absolute; opacity: 0; pointer-events: none; left: 0; top: 0; width: 1px; height: 1px; }
+#nm .play-hint {
+  position: absolute; right: 16px; bottom: 14px; font-size: 12px; color: #9a937f; font-family: var(--mono);
+  background: rgba(255,255,255,.9); border: 1px solid #ece6d3; border-radius: 8px; padding: 6px 10px; display: flex; gap: 8px; align-items: center;
+}
+#nm .play-hint .live { width: 7px; height: 7px; border-radius: 50%; background: #e05d44; }
+#nm .play-hint.mine .live { background: #2fbf71; }
+#nm .menubar-pill {
+  position: absolute; top: -18px; right: 40px; z-index: 3; display: flex; align-items: center; gap: 8px;
+  background: var(--ink); color: var(--paper); border-radius: 10px; padding: 7px 12px; font-size: 12.5px; font-family: var(--mono);
+  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+}
+#nm .menubar-pill b { color: var(--gold); font-weight: 600; }
+
+/* ---------- marquee ---------- */
+#nm .marquee { overflow: hidden; border-block: 1px solid var(--line); background: var(--ink); color: var(--paper); padding: 18px 0; margin-top: 70px; transform: rotate(-1.2deg); }
+#nm .marquee-track { display: flex; gap: 46px; width: max-content; animation: nm-scroll 38s linear infinite; font-family: var(--mono); font-size: 15px; }
+#nm .marquee-track span { display: inline-flex; gap: 12px; align-items: center; white-space: nowrap; }
+#nm .marquee-track kbd { color: var(--gold); font-family: inherit; }
+#nm .marquee-track em { font-style: normal; color: #d8d0b8; }
+@keyframes nm-scroll { to { transform: translateX(-50%); } }
+
+/* ---------- section headings ---------- */
+#nm section { position: relative; }
+#nm .nm-sec { padding: 120px 0 40px; }
+#nm .nm-sec-head { max-width: 760px; margin-bottom: 54px; }
+#nm .kicker { font-family: var(--mono); font-size: 13px; color: var(--gold-deep); letter-spacing: .04em; margin-bottom: 14px; display: block; }
+#nm h2 { font-family: var(--serif); font-weight: 400; font-size: clamp(40px, 5.6vw, 72px); line-height: 1; letter-spacing: -.02em; }
+#nm h2 i { color: var(--gold-deep); }
+#nm .lede { margin-top: 18px; color: var(--ink-2); font-size: 18.5px; max-width: 620px; }
+
+/* ---------- cheat sheet keycaps ---------- */
+#nm .cheat { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 14px; }
+#nm .card-flip { perspective: 900px; height: 132px; }
+#nm .card-flip .inner { position: relative; height: 100%; transition: transform .55s cubic-bezier(.3,1.4,.5,1); transform-style: preserve-3d; }
+#nm .card-flip:hover .inner, #nm .card-flip:focus-within .inner, #nm .card-flip.on .inner { transform: rotateX(180deg); }
+#nm .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between; }
+#nm .face.front { background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 0 var(--line); }
+#nm .face.back { background: var(--ink); color: var(--paper); transform: rotateX(180deg); }
+#nm .face .k { font-family: var(--mono); font-size: 26px; font-weight: 600; color: var(--ink); }
+#nm .face .k small { font-size: 13px; color: var(--ink-3); font-weight: 400; margin-left: 6px; }
+#nm .face .lbl { font-size: 13px; color: var(--ink-3); }
+#nm .face.back .lbl { color: #b9b19a; }
+#nm .face.back .res { font-size: 20px; }
+#nm .res.title { font-size: 28px !important; font-weight: 700; }
+#nm .res.h { font-size: 23px !important; font-weight: 700; }
+#nm .res.sh { font-weight: 700; }
+#nm .res mark { background: var(--hl-pink); color: var(--ink); padding: 0 4px; border-radius: 3px; }
+#nm .res code { font-family: var(--mono); background: #37322a; padding: 2px 8px; border-radius: 4px; font-size: 15px; }
+#nm .res a { color: var(--gold); text-decoration: underline; }
+#nm .flip-tip { font-family: var(--hand); font-size: 24px; color: #c2410c; margin-top: 18px; }
+
+/* ---------- bento ---------- */
+#nm .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; }
+#nm .tile {
+  background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 28px; position: relative; overflow: hidden;
+  transition: transform .35s ease, box-shadow .35s ease;
+}
+#nm .tile:hover { transform: translateY(-4px) rotate(-.3deg); box-shadow: 0 22px 50px -24px rgba(60,45,0,.35); }
+#nm .tile h3 { font-size: 22px; letter-spacing: -.01em; margin-bottom: 8px; }
+#nm .tile p { color: var(--ink-2); font-size: 15.5px; }
+#nm .tile .kb { display: inline-flex; gap: 5px; margin-bottom: 16px; }
+#nm kbd.cap {
+  font-family: var(--sans); font-size: 14px; font-weight: 600; min-width: 32px; height: 32px; padding: 0 9px; border-radius: 8px;
+  display: inline-grid; place-items: center; background: linear-gradient(#fff, #f3efe3); color: var(--ink);
+  border: 1px solid #ddd5bd; box-shadow: 0 2px 0 #d3caae; transition: transform .08s, box-shadow .08s, background .2s;
+}
+#nm kbd.cap.down { transform: translateY(2px); box-shadow: 0 0 0 #d3caae; background: var(--gold); }
+#nm .t-a { grid-column: span 4; } #nm .t-b { grid-column: span 2; }
+#nm .t-c { grid-column: span 2; } #nm .t-d { grid-column: span 2; } #nm .t-e { grid-column: span 2; }
+#nm .t-f { grid-column: span 3; } #nm .t-g { grid-column: span 3; }
+#nm .tile.dark { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+#nm .tile.dark p { color: #c9c1a9; }
+#nm .tile.dark kbd.cap { background: linear-gradient(#3a352c, #2c2820); color: var(--paper); border-color: #4a4436; box-shadow: 0 2px 0 #141210; }
+#nm .tile.gold { background: linear-gradient(150deg, #ffe17a, var(--gold)); border-color: #e3ac00; }
+#nm .tile.gold p { color: #4a3b06; }
+
+/* search mock */
+#nm .search-mock { margin-top: 22px; background: #fbf9f3; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+#nm .search-mock .q { padding: 13px 16px; border-bottom: 1px solid var(--line); font-size: 15px; display: flex; gap: 10px; align-items: center; }
+#nm .search-mock .q svg { stroke: var(--ink-3); }
+#nm .search-mock .r { padding: 11px 16px; border-bottom: 1px solid #f0ebdb; font-size: 14px; }
+#nm .search-mock .r:last-child { border: 0; }
+#nm .search-mock .r b { display: block; font-size: 14px; }
+#nm .search-mock .r span { color: var(--ink-2); font-size: 13px; }
+#nm .search-mock .r em { font-style: normal; background: var(--hl-orange); border-radius: 3px; padding: 0 2px; }
+#nm .search-mock .r.sel { background: #f8e7a2; }
+#nm .typing::after { content: "|"; color: var(--gold-deep); animation: nm-blink 1s steps(1) infinite; margin-left: 1px; }
+
+/* slash menu mock */
+#nm .slash { margin-top: 20px; background: #2a2620; border: 1px solid #3d382d; border-radius: 12px; padding: 6px; font-size: 14px; }
+#nm .slash div { padding: 7px 10px; border-radius: 7px; display: flex; gap: 10px; align-items: center; color: #e8e0c8; }
+#nm .slash div.sel { background: var(--gold); color: var(--ink); }
+#nm .slash div i { font-style: normal; width: 20px; text-align: center; opacity: .8; }
+#nm .slash small { margin-left: auto; opacity: .55; font-family: var(--mono); font-size: 11px; }
+
+/* format bar */
+#nm .fbar { margin-top: 20px; display: inline-flex; gap: 2px; padding: 6px; background: #2a2620; border-radius: 12px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.4); }
+#nm .fbar button { width: 34px; height: 34px; border-radius: 8px; color: #f3ecd8; font-weight: 700; display: grid; place-items: center; }
+#nm .fbar button:hover { background: #3d382d; }
+#nm .fbar .sw { width: 22px; height: 22px; border-radius: 50%; margin: 6px; border: 2px solid transparent; }
+#nm .fbar .sw.on { border-color: #fff; }
+#nm .fbar .sw.wheel { background: conic-gradient(#ff6b6b, #ffd93d, #6bff95, #6bc8ff, #b76bff, #ff6bd5, #ff6b6b); }
+#nm .fbar .sep { width: 1px; background: #4a4436; margin: 6px 4px; }
+#nm .paint-demo { margin-top: 18px; font-size: 22px; font-weight: 700; }
+#nm .paint-demo span { transition: background .3s; border-radius: 4px; padding: 0 4px; }
+
+/* backlinks */
+#nm .bl { margin-top: 20px; display: grid; gap: 8px; }
+#nm .bl div { display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.55); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+#nm .bl div::before { content: "↩"; color: var(--gold-deep); font-weight: 700; }
+
+/* mini list */
+#nm .mini { margin-top: 16px; display: grid; gap: 8px; font-size: 14px; }
+#nm .mini span { font-family: var(--mono); background: #f5f1e4; border-radius: 6px; padding: 2px 7px; font-size: 13px; }
+#nm .tile.dark .mini span { background: #37322a; }
+
+/* ---------- before / after ---------- */
+#nm .ba { position: relative; border-radius: 22px; overflow: hidden; background: #fff; border: 1px solid var(--line); height: 520px; user-select: none; touch-action: pan-y; }
+#nm .ba-pane { position: absolute; inset: 0; padding: 64px 20px 40px; font-size: 19px; }
+#nm .ba-col { width: min(640px, 100%); margin: 0 auto; }
+#nm .ba-col > div { height: 46px; display: flex; align-items: center; justify-content: center; gap: .35em; white-space: nowrap; }
+#nm .ba-col > div.title, #nm .ba-raw .ba-col > div:first-child { height: 58px; }
+#nm .ba-raw { font-family: var(--mono); font-size: 16.5px; background: #1f1c16; color: #e9e1c9; }
+#nm .ba-raw .m { color: var(--gold); }
+#nm .ba-fmt { clip-path: inset(0 0 0 var(--split, 50%)); background: #fff; }
+#nm .ba-fmt .title { font-size: 32px; font-weight: 700; }
+#nm .ba-fmt .h { font-size: 23px; font-weight: 700; }
+#nm .ba-fmt .ck::before { content:""; flex: none; width:18px; height:18px; border-radius:50%; border:1.5px solid #c8c1ac; margin-right: 4px; }
+#nm .ba-fmt .ck.d { color:#a39d8c; }
+#nm .ba-fmt .ck.d::before { background: var(--gold); border-color: var(--gold); }
+#nm .ba-fmt .q > span { border-left: 3px solid var(--gold); padding-left: 12px; color:#5d5647; }
+#nm .ba-fmt .hr::after { content: ""; width: 280px; height: 1px; background: #d9d2bd; }
+#nm .ba-fmt mark { background: var(--hl-mint); padding: 0 3px; border-radius: 3px; }
+#nm .ba-handle { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 0; z-index: 4; }
+#nm .ba-handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--gold); }
+#nm .ba-knob { position: absolute; top: 50%; left: -26px; width: 52px; height: 52px; margin-top: -26px; border-radius: 50%; background: var(--gold); display: grid; place-items: center; cursor: ew-resize; box-shadow: 0 8px 24px rgba(201,148,0,.5); font-weight: 700; }
+#nm .ba-tag { position: absolute; top: 16px; font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; z-index: 3; }
+#nm .ba-tag.l { left: 16px; background: #37322a; color: #e9e1c9; }
+#nm .ba-tag.r { right: 16px; background: #f5f1e4; color: var(--ink-2); }
+
+/* ---------- privacy ---------- */
+#nm .privacy { background: var(--ink); color: var(--paper); border-radius: 36px; padding: 90px 60px; margin-top: 120px; position: relative; overflow: hidden; }
+#nm .privacy h2 { color: var(--paper); }
+#nm .privacy h2 i { color: var(--gold); }
+#nm .privacy .lede { color: #c9c1a9; }
+#nm .p-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; margin-top: 56px; }
+#nm .p-grid h4 { font-size: 19px; margin: 14px 0 8px; }
+#nm .p-grid p { color: #b9b19a; font-size: 15.5px; }
+#nm .p-ico { width: 46px; height: 46px; border-radius: 12px; background: #37322a; display: grid; place-items: center; }
+#nm .p-ico svg { stroke: var(--gold); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#nm .lock-big { position: absolute; right: -40px; top: -40px; font-family: var(--serif); font-size: 420px; line-height: 1; color: rgba(242,184,0,.06); pointer-events: none; }
+
+/* ---------- install ---------- */
+#nm .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: st; }
+#nm .step { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 26px 24px 24px; position: relative; }
+#nm .step::before { counter-increment: st; content: counter(st); font-family: var(--serif); font-size: 64px; line-height: 1; color: var(--gold); display: block; margin-bottom: 8px; }
+#nm .step h4 { font-size: 18px; margin-bottom: 6px; }
+#nm .step p { color: var(--ink-2); font-size: 14.5px; }
+#nm .step code { font-family: var(--mono); font-size: 12.5px; background: #f5f1e4; padding: 1px 5px; border-radius: 4px; }
+#nm .tape { position: absolute; top: -12px; left: 50%; width: 90px; height: 24px; margin-left: -45px; background: rgba(242,184,0,.35); transform: rotate(-3deg); }
+#nm .step:nth-child(even) .tape { transform: rotate(4deg); background: rgba(196,220,255,.6); }
+#nm .perm { margin-top: 26px; background: var(--paper-2); border: 1px dashed #d8cea9; border-radius: 16px; padding: 18px 22px; font-size: 15px; color: var(--ink-2); }
+#nm .perm b { color: var(--ink); }
+
+/* ---------- FAQ ---------- */
+#nm .faq { max-width: 860px; }
+#nm details { border-bottom: 1px solid var(--line); }
+#nm summary { list-style: none; cursor: pointer; padding: 24px 0; font-size: 20px; font-weight: 600; display: flex; justify-content: space-between; gap: 20px; align-items: center; }
+#nm summary::-webkit-details-marker { display: none; }
+#nm summary .pm { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; transition: transform .3s, background .3s; font-weight: 400; }
+#nm details[open] summary .pm { transform: rotate(45deg); background: var(--gold); border-color: var(--gold); }
+#nm details p { padding: 0 60px 26px 0; color: var(--ink-2); font-size: 16.5px; }
+
+/* ---------- final CTA ---------- */
+#nm .final { text-align: center; padding: 140px 0 120px; position: relative; }
+#nm .final h2 { font-size: clamp(54px, 9vw, 130px); }
+#nm .sticky-note {
+  position: absolute; width: 170px; padding: 22px 18px; font-family: var(--hand); font-size: 24px; line-height: 1.1; color: #3b3320;
+  box-shadow: 0 14px 28px -12px rgba(0,0,0,.3); text-align: left;
+}
+#nm .sn1 { background: #ffe680; left: 4%; top: 80px; transform: rotate(-7deg); }
+#nm .sn2 { background: var(--hl-pink); right: 5%; top: 140px; transform: rotate(6deg); }
+#nm .sn3 { background: var(--hl-mint); left: 10%; bottom: 60px; transform: rotate(4deg); }
+
+/* ---------- footer ---------- */
+#nm footer { border-top: 1px solid var(--line); padding: 40px 0 60px; font-size: 14px; color: var(--ink-3); }
+#nm footer .nm-wrap { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+#nm footer .sig { font-family: var(--hand); font-size: 24px; color: var(--ink-2); }
+#nm footer nav { margin-left: auto; display: flex; gap: 20px; }
+#nm footer nav a:hover { color: var(--ink); }
+
+/* reveal on scroll */
+#nm .rv { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1); }
+#nm .rv.in { opacity: 1; transform: none; }
+
+/* cursor trail of markdown markers */
+#nm .trail { position: fixed; pointer-events: none; z-index: 60; font-family: var(--mono); font-weight: 600; color: var(--gold-deep); font-size: 14px; animation: nm-trail 1s ease-out forwards; }
+@keyframes nm-trail { to { opacity: 0; transform: translateY(-30px) rotate(20deg); } }
+
+/* ---------- responsive ---------- */
+@media (max-width: 960px) {
+  #nm .notes { grid-template-columns: 1fr; }
+  #nm .n-side, #nm .n-list { display: none; }
+  #nm .bento { grid-template-columns: 1fr 1fr; }
+  #nm .t-a, #nm .t-b, #nm .t-c, #nm .t-d, #nm .t-e, #nm .t-f, #nm .t-g { grid-column: span 2; }
+  #nm .steps { grid-template-columns: 1fr 1fr; }
+  #nm .p-grid { grid-template-columns: 1fr; }
+  #nm .privacy { padding: 60px 28px; border-radius: 26px; }
+  #nm .sticky-note, #nm .note-hand { display: none; }
+  #nm .nav-links { display: none; }
+  #nm .nm-nav .nm-btn { margin-left: auto; }
+  #nm .menubar-pill { right: 12px; }
+}
+@media (max-width: 560px) {
+  #nm .steps { grid-template-columns: 1fr; }
+  #nm .ba-pane { padding: 30px 22px; }
+  #nm .n-edit { padding: 22px 20px 50px; }
+  #nm details p { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nm *, #nm *::before, #nm *::after { animation: none !important; transition: none !important; }
+  #nm .rv { opacity: 1; transform: none; }
+}
+</style>
+</head>
+<body style="margin:0">
+<div id="nm">
+
+<header class="nm-nav">
+  <div class="nm-wrap">
+    <a class="nm-brand" href="#top"><span class="brand-mark">#</span>NoteMark</a>
+    <nav class="nav-links">
+      <a href="#try">Try it</a>
+      <a href="#markdown">Markdown</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="nm-btn nm-btn-ink nm-btn-sm" href="#download" data-dl>Download</a>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="nm-hero ruled" id="top">
+  <div class="nm-wrap nm-hero-grid">
+    <div>
+      <span class="nm-eyebrow"><span class="dot"></span>Free for Mac · v0.1</span>
+      <h1 class="headline">Markdown,<br><span class="melt" id="melt"><span class="mk">*</span><span class="word">melted</span><span class="mk">*</span></span> into Notes.</h1>
+      <p class="sub">NoteMark lives in your menu bar and quietly turns the Markdown you type in Apple Notes into real Notes formatting. Titles, checklists, code, highlights. Same app, same iCloud sync, hands never leave the keyboard.</p>
+      <div class="cta-row">
+        <a class="nm-btn nm-btn-ink" href="#download" data-dl>
+          <svg width="16" height="18" viewBox="0 0 16 20" fill="currentColor"><path d="M13.3 10.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9C3 5 1.4 6 .6 7.6c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.9-1.1-2.9-4.2zM10.9 3.4c.7-.9 1.2-2 1-3.2-1 0-2.2.7-3 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.4z"/></svg>
+          Download for Mac
+        </a>
+        <a class="nm-btn nm-btn-ghost" href="#try">Try it right here ↓</a>
+      </div>
+      <p class="nm-specs">macOS 14 Sonoma or later · menu bar app · no account</p>
+    </div>
+
+    <div class="stage" id="try">
+      <span class="note-hand" style="left:-150px; top:120px; transform:rotate(-8deg)">go on,<br>type in it!
+        <svg width="90" height="50" viewBox="0 0 90 50" style="margin-left:40px"><path d="M4 6 C30 6, 60 18, 82 40 M70 40 L83 41 L80 28"/></svg>
+      </span>
+      <div class="menubar-pill"><b>#</b> NoteMark · Enabled</div>
+      <div class="mac">
+        <div class="mac-bar">
+          <span class="tl"></span><span class="tl"></span><span class="tl"></span>
+          <span class="mac-title">Notes</span>
+          <span class="mac-tools"><span>☰</span><span>Aa</span><span>☑</span><span>⌕</span></span>
+        </div>
+        <div class="notes">
+          <aside class="n-side">
+            <h6>iCloud</h6>
+            <div class="f"><i>▤</i><span>All iCloud</span><span>42</span></div>
+            <div class="f on"><i>▤</i><span>Notes</span><span>18</span></div>
+            <div class="f"><i>▤</i><span>Templates</span><span>4</span></div>
+            <div class="f"><i>▤</i><span>Trips</span><span>9</span></div>
+            <div class="f"><i>▤</i><span>Recipes</span><span>11</span></div>
+            <h6 style="margin-top:18px">Tags</h6>
+            <div class="f"><i>#</i><span>ideas</span></div>
+            <div class="f"><i>#</i><span>todo</span></div>
+          </aside>
+          <div class="n-list">
+            <div class="n-item on"><b>Weekend plan</b><small>Today · Farmers market, then…</small></div>
+            <div class="n-item"><b>Book notes</b><small>Yesterday · Chapter 3 was…</small></div>
+            <div class="n-item"><b>Standup</b><small>Mon · Shipped the export…</small></div>
+            <div class="n-item"><b>Packing list</b><small>12/9 · Passport, charger…</small></div>
+            <div class="n-item"><b>Sourdough</b><small>12/2 · 500g flour, 350g…</small></div>
+          </div>
+          <div class="n-edit" id="editor" tabindex="0" aria-label="Interactive Notes demo. Click and type Markdown.">
+            <div class="n-date">December 14, 2026 at 9:41 AM</div>
+            <div id="lines"></div>
+            <input class="ed-input" id="edInput" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type Markdown">
+            <div class="play-hint" id="playHint"><span class="live"></span><span id="playHintText">demo playing · click to type yourself</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track" id="marquee"></div>
+  </div>
+</section>
+
+<!-- MARKDOWN CHEAT SHEET -->
+<section class="nm-sec" id="markdown">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">01 · THE SHORTHAND</span>
+      <h2>Type the marker.<br>Press space. <i>Poof.</i></h2>
+      <p class="lede">Every marker becomes Notes' own formatting, pressed through Notes' own Format menu. Nothing foreign is stored in your note, so it looks right on your iPhone and iPad too.</p>
+    </div>
+    <div class="cheat rv" id="cheat"></div>
+    <p class="flip-tip rv">↑ hover (or tap) a card to see what you get</p>
+  </div>
+</section>
+
+<!-- BEFORE / AFTER -->
+<section class="nm-sec" style="padding-top:60px">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">02 · WHAT YOU TYPE VS. WHAT YOU KEEP</span>
+      <h2>Drag the line.<br>Watch the <i>asterisks</i> go.</h2>
+    </div>
+    <div class="ba rv" id="ba">
+      <span class="ba-tag l">what you type</span>
+      <span class="ba-tag r">what Notes saves</span>
+      <div class="ba-pane ba-raw"><div class="ba-col">
+<div><span class="m"># </span>Trip to Lisbon</div>
+<div><span class="m">## </span>Before we go</div>
+<div><span class="m">[x] </span>Book the flat in Alfama</div>
+<div><span class="m">[] </span>Tram 28 tickets <span class="m">@friday 9am</span></div>
+<div><span class="m">[] </span>Pack the <span class="m">**</span>good<span class="m">**</span> camera</div>
+<div><span class="m">&gt; </span>Pastéis de nata are <span class="m">==</span>non‑negotiable<span class="m">==</span></div>
+<div><span class="m">---</span></div>
+<div>Ask about <span class="m">*</span>fado<span class="m">*</span> nights</div>
+      </div></div>
+      <div class="ba-pane ba-fmt"><div class="ba-col">
+<div class="title">Trip to Lisbon</div>
+<div class="h">Before we go</div>
+<div class="ck d">Book the flat in Alfama</div>
+<div class="ck">Tram 28 tickets ⏰</div>
+<div class="ck">Pack the <b>good</b> camera</div>
+<div class="q"><span>Pastéis de nata are <mark>non‑negotiable</mark></span></div>
+<div class="hr"></div>
+<div>Ask about <i>fado</i> nights</div>
+      </div></div>
+      <div class="ba-handle" id="baHandle"><div class="ba-knob" role="slider" tabindex="0" aria-label="Compare raw Markdown and formatted note" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">⇔</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="nm-sec" id="features">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">03 · BEYOND MARKDOWN</span>
+      <h2>Notes, but with<br>a <i>few more tricks</i> up its sleeve.</h2>
+      <p class="lede">Try the shortcuts on this page. The keycaps press themselves.</p>
+    </div>
+
+    <div class="bento">
+      <div class="tile t-a rv">
+        <div class="kb"><kbd class="cap" data-key="Meta">⌘</kbd><kbd class="cap" data-key="s">S</kbd></div>
+        <h3>Search that actually finds it</h3>
+        <p>Only notes containing every word you type, with each match shown in context. No more scrolling through forty "meeting" notes.</p>
+        <div class="search-mock">
+          <div class="q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="typing" id="sq"></span></div>
+          <div id="sr"></div>
+        </div>
+      </div>
+
+      <div class="tile t-b dark rv">
+        <div class="kb"><kbd class="cap" data-key="Alt">⌥</kbd><kbd class="cap" data-key="Meta">⌘</kbd><kbd class="cap" data-key="m">M</kbd></div>
+        <h3>Search from anywhere</h3>
+        <p>In Safari, in Xcode, in a spreadsheet. The same search pops up over whatever you're doing, and Return opens the note.</p>
+        <div class="mini" style="margin-top:26px">
+          <div>📄 <span>flight confirmation</span></div>
+          <div>📄 <span>wifi password</span></div>
+          <div>📄 <span>dentist</span></div>
+        </div>
+      </div>
+
+      <div class="tile t-c gold rv">
+        <div class="kb"><kbd class="cap" data-key="Meta">⌘</kbd><kbd class="cap" data-key="r">R</kbd></div>
+        <h3>Backlinks</h3>
+        <p>Every note that links to the one you're reading. Link with <code style="font-family:var(--mono)">&gt;&gt;</code> or the slash menu.</p>
+        <div class="bl"><div>Book notes</div><div>Reading list 2026</div><div>Gift ideas</div></div>
+      </div>
+
+      <div class="tile t-d rv">
+        <div class="kb"><kbd class="cap" data-key="/">/</kbd></div>
+        <h3>Slash commands &amp; templates</h3>
+        <p>Every note in a folder called <b>Templates</b> shows up here. <code style="font-family:var(--mono)">{{date}}</code> fills itself in.</p>
+        <div class="slash" id="slash"></div>
+      </div>
+
+      <div class="tile t-e dark rv">
+        <div class="kb"><kbd class="cap" data-key="Meta">⌘</kbd><kbd class="cap" data-key="j">J</kbd></div>
+        <h3>Jump palette</h3>
+        <p>Recent notes, any note, folders, <code style="font-family:var(--mono)">#tags</code> and NoteMark commands, a few keystrokes away.</p>
+        <div class="mini" style="margin-top:20px">
+          <div>↵ <span>Weekend plan</span></div>
+          <div>▤ <span>Trips</span></div>
+          <div># <span>ideas</span></div>
+        </div>
+      </div>
+
+      <div class="tile t-f rv">
+        <h3>A format bar right at your pointer</h3>
+        <p>Select text and a little bar pops up where your pointer is: bold, italic, underline, strikethrough, link, and highlight in Notes' current highlight color. The color wheel opens Notes' own color panel to pick another.</p>
+        <div class="fbar" id="fbar">
+          <button title="Bold">B</button><button title="Italic" style="font-style:italic;font-family:var(--serif);font-size:19px">I</button><button title="Underline" style="text-decoration:underline">U</button><button title="Strikethrough" style="text-decoration:line-through">S</button><button title="Link">🔗</button>
+          <span class="sep"></span>
+        </div>
+        <div class="paint-demo">Spin the wheel, <span id="paint">paint this line</span>.</div>
+      </div>
+
+      <div class="tile t-g rv">
+        <h3>Little things that add up</h3>
+        <div class="mini">
+          <div><span>:fire</span> &nbsp;emoji suggestions as you type 🔥</div>
+          <div><span>/callout</span> &nbsp;💡 ⚠️ ℹ️ ✅ boxes and <span>/toggle</span> sections</div>
+          <div><span>@tomorrow 3pm</span> &nbsp;turns a line into an Apple Reminder ⏰</div>
+          <div><span>https://…</span> &nbsp;pasted links get the page's real title</div>
+          <div><span>Enabled</span> &nbsp;pause it anytime from the menu bar</div>
+          <div><span>⚠︎</span> &nbsp;the icon tells you if a macOS update breaks something</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRIVACY -->
+<section>
+  <div class="nm-wrap">
+    <div class="privacy rv">
+      <div class="lock-big">§</div>
+      <span class="kicker" style="color:var(--gold)">04 · YOUR NOTES ARE YOURS</span>
+      <h2>Nothing leaves<br>your <i>Mac</i>. Ever.</h2>
+      <p class="lede">NoteMark doesn't copy your notes, sync them anywhere, or phone home. It just presses buttons Notes already has.</p>
+      <div class="p-grid">
+        <div>
+          <div class="p-ico"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg></div>
+          <h4>Stays in Notes</h4>
+          <p>Your notes stay in Apple Notes and iCloud, as ordinary Notes formatting. Delete NoteMark tomorrow and nothing changes.</p>
+        </div>
+        <div>
+          <div class="p-ico"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div>
+          <h4>No tracking</h4>
+          <p>No analytics, no usage stats, no account. Update checks stay off until you say yes.</p>
+        </div>
+        <div>
+          <div class="p-ico"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+          <h4>No keylogging</h4>
+          <p>It reads the marker you just typed in Notes and nothing else. No Input Monitoring permission, ever.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INSTALL -->
+<section class="nm-sec" id="install">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">05 · SET UP IN A MINUTE</span>
+      <h2>Four steps.<br><i>Then just type.</i></h2>
+    </div>
+    <div class="steps">
+      <div class="step rv"><span class="tape"></span><h4>Download</h4><p>Open the <code>.dmg</code> and drag NoteMark into Applications.</p></div>
+      <div class="step rv"><span class="tape"></span><h4>Open it</h4><p>A <code>#</code> appears in your menu bar. If macOS hesitates, right‑click NoteMark and choose Open once.</p></div>
+      <div class="step rv"><span class="tape"></span><h4>Let it talk to Notes</h4><p>Grant the one permission it asks for (details below), then quit and reopen NoteMark.</p></div>
+      <div class="step rv"><span class="tape"></span><h4>Open Notes</h4><p>Type <code>#</code> and a space. That's it, you're in.</p></div>
+    </div>
+    <div class="perm rv">
+      <b>Where's the permission?</b> On macOS 26 and earlier: <b>System Settings › Privacy &amp; Security › Accessibility</b>, turn on NoteMark.
+      On macOS 27: <b>Privacy &amp; Security › System &amp; App Protection Override</b>, add NoteMark, click <b>Choose Apps</b>, add <b>Notes</b> only and set it to <b>Always</b>.
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="nm-sec" id="faq">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">06 · GOOD QUESTIONS</span>
+      <h2>Asked &amp; <i>answered</i>.</h2>
+    </div>
+    <div class="faq rv">
+      <details><summary>Is this a new notes app?<span class="pm">+</span></summary><p>No. You keep using Apple Notes exactly as you do now. NoteMark sits in the menu bar and only steps in when you type a marker in Notes (or press ⌥⌘M to search).</p></details>
+      <details><summary>What do I need?<span class="pm">+</span></summary><p>A Mac on macOS 14 Sonoma or later and the built‑in Notes app. Highlights need macOS 15 Sequoia or later, because that's when Notes added them.</p></details>
+      <details><summary>Why does it need Accessibility access?<span class="pm">+</span></summary><p>To read the marker you just typed and press the matching item in Notes' Format menu. It does not monitor your keyboard; ⌘S, ⌘R, ⌘J and ⌥⌘M are ordinary shortcuts.</p></details>
+      <details><summary>Will my formatting show up on iPhone and iPad?<span class="pm">+</span></summary><p>Yes. NoteMark is Mac only, but what it creates is regular Notes formatting, so it syncs through iCloud and looks the same everywhere.</p></details>
+      <details><summary>Does it work with other keyboard layouts?<span class="pm">+</span></summary><p>Yes. Formatting goes through Notes' menus rather than key codes, so layouts don't matter. With the Korean input source, ₩₩₩ works like ``` for code blocks.</p></details>
+      <details><summary>Why would it ask for Full Disk Access?<span class="pm">+</span></summary><p>Only for backlinks, and only if you want them. NoteMark opens Notes' database read‑only to find which notes link to which. Everything else works without it.</p></details>
+      <details><summary>Can I pause it?<span class="pm">+</span></summary><p>Any time. Flip the Enabled switch in the menu bar icon.</p></details>
+      <details><summary>How do updates work?<span class="pm">+</span></summary><p>NoteMark asks once whether it may check for updates. If you say yes, it lets you know when a new version is out and installs it with one click.</p></details>
+      <details><summary>How much does it cost?<span class="pm">+</span></summary><p>Nothing. Every feature is free, with no account and no catch. The source is on GitHub.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="final ruled" id="download">
+  <div class="sticky-note sn1">remember: <b>#</b> + space = title</div>
+  <div class="sticky-note sn2">⌘S finds <i>everything</i></div>
+  <div class="sticky-note sn3">[] buy milk @tomorrow</div>
+  <div class="nm-wrap">
+    <span class="kicker">FREE · MACOS 14+</span>
+    <h2>Go make<br>some <i>notes</i>.</h2>
+    <div class="cta-row" style="margin-top:40px">
+      <a class="nm-btn nm-btn-ink" href="https://github.com/arvindkumar-k/Apple-Notes-MD/releases/latest" id="dlBtn" style="font-size:17px;padding:16px 28px">
+        <svg width="16" height="18" viewBox="0 0 16 20" fill="currentColor"><path d="M13.3 10.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9C3 5 1.4 6 .6 7.6c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.9-1.1-2.9-4.2zM10.9 3.4c.7-.9 1.2-2 1-3.2-1 0-2.2.7-3 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.4z"/></svg>
+        Download NoteMark
+      </a>
+      <a class="nm-btn nm-btn-ghost" href="https://github.com/arvindkumar-k/Apple-Notes-MD">View source on GitHub</a>
+    </div>
+    <p class="nm-specs">Universal .dmg · macOS 14 Sonoma or later</p>
+  </div>
+</section>
+
+<footer>
+  <div class="nm-wrap">
+    <a class="nm-brand" href="#top"><span class="brand-mark">#</span>NoteMark</a>
+    <span class="sig">made somewhere along a distracted journey</span>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/arvindkumar-k/Apple-Notes-MD">GitHub</a>
+      <a href="https://distractedjourney.ca/">Distracted Journey</a>
+    </nav>
+  </div>
+</footer>
+
+</div>
+<script>
+(function () {
+  var root = document.getElementById('nm');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var DL = document.getElementById('dlBtn').getAttribute('href');
+  root.querySelectorAll('[data-dl]').forEach(function (a) { a.setAttribute('href', DL); });
+
+  /* ---- headline melt ---- */
+  setTimeout(function () { document.getElementById('melt').classList.add('done'); }, reduce ? 0 : 1100);
+
+  /* ---- marquee ---- */
+  var mq = [['#','Title'],['##','Heading'],['[]','Checklist'],['**bold**','bold'],['==hl==','highlight'],['```','Code'],['>','Quote'],['---','Divider'],['⌘S','Search'],['⌘R','Backlinks'],['⌘J','Jump'],['/','Templates'],[':tada:','🎉'],['@tomorrow','Reminder']];
+  var html = '';
+  for (var r = 0; r < 2; r++) mq.forEach(function (p) { html += '<span><kbd>' + esc(p[0]) + '</kbd><em>→ ' + esc(p[1]) + '</em></span>'; });
+  document.getElementById('marquee').innerHTML = html;
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  /* ---- cheat sheet ---- */
+  var cheat = [
+    ['#', 'Space', 'Title', '<span class="res title">Title</span>'],
+    ['##', 'Space', 'Heading', '<span class="res h">Heading</span>'],
+    ['###', 'Space', 'Subheading', '<span class="res sh">Subheading</span>'],
+    ['[]', 'Space', 'Checklist', '<span class="res">◯ Buy flowers</span>'],
+    ['[x]', 'Space', 'Checked item', '<span class="res">● <s style="opacity:.6">Water plants</s></span>'],
+    ['```', 'Space', 'Code block', '<span class="res"><code>npm run dev</code></span>'],
+    ['>', 'Space', 'Block quote', '<span class="res" style="border-left:3px solid var(--gold);padding-left:10px">Be curious.</span>'],
+    ['---', 'Space', 'Divider', '<span class="res" style="display:block;height:1px;background:#6b6352;margin-top:12px"></span>'],
+    ['**b**', '', 'Bold', '<span class="res"><b>bold</b></span>'],
+    ['*i*', '', 'Italic', '<span class="res"><i>italic</i></span>'],
+    ['~~s~~', '', 'Strikethrough', '<span class="res"><s>struck</s></span>'],
+    ['==h==', '', 'Highlight', '<span class="res"><mark>highlight</mark></span>'],
+    ['[a](url)', '', 'Link', '<span class="res"><a>a link</a></span>'],
+    [':tada:', '', 'Emoji', '<span class="res" style="font-size:30px">🎉</span>']
+  ];
+  document.getElementById('cheat').innerHTML = cheat.map(function (c) {
+    return '<div class="card-flip" tabindex="0"><div class="inner">' +
+      '<div class="face front"><span class="k">' + esc(c[0]) + (c[1] ? '<small>+ ' + c[1] + '</small>' : '') + '</span><span class="lbl">you type</span></div>' +
+      '<div class="face back">' + c[3] + '<span class="lbl">' + c[2] + '</span></div>' +
+      '</div></div>';
+  }).join('');
+  root.querySelectorAll('.card-flip').forEach(function (el) {
+    el.addEventListener('click', function () { el.classList.toggle('on'); });
+  });
+
+  /* ---- interactive Notes editor ---- */
+  var linesEl = document.getElementById('lines');
+  var input = document.getElementById('edInput');
+  var editor = document.getElementById('editor');
+  var hint = document.getElementById('playHint');
+  var hintText = document.getElementById('playHintText');
+  var lines = []; // {type, text, done}
+  var cur = { type: 'p', text: '' };
+  var userMode = false;
+  var blockRules = [
+    [/^#$/, 't-title'], [/^##$/, 't-h'], [/^###$/, 't-sh'], [/^\[\]$/, 't-check'], [/^\[ \]$/, 't-check'],
+    [/^\[x\]$/i, 't-check done'], [/^```$/, 't-code'], [/^₩₩₩$/, 't-code'], [/^>$/, 't-quote'], [/^---$/, 't-hr'], [/^[-*]$/, 't-bullet']
+  ];
+  var emoji = { tada: '🎉', fire: '🔥', heart: '❤️', rocket: '🚀', smile: '😄', star: '⭐️', coffee: '☕️', sparkles: '✨', check: '✅', bulb: '💡', warning: '⚠️', thumbsup: '👍', eyes: '👀', pizza: '🍕', sun: '☀️' };
+
+  function inline(t) {
+    var s = esc(t);
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+         .replace(/(^|[^*])\*([^*\s][^*]*)\*(?!\*)/g, '$1<i>$2</i>')
+         .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+         .replace(/==([^=]+)==/g, '<mark>$1</mark>')
+         .replace(/`([^`]+)`/g, '<code>$1</code>')
+         .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a>$1</a>')
+         .replace(/:([a-z]+):/g, function (m, k) { return emoji[k] || m; })
+         .replace(/(@(?:today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?: \d{1,2}(?:am|pm))?)$/i, '<span class="raw">$1</span>');
+    return s;
+  }
+  function render(flashLast) {
+    var out = lines.map(function (l, i) {
+      var cls = 'ed-line ' + (l.type === 'p' ? '' : l.type) + (flashLast === i ? ' flash' : '');
+      return '<div class="' + cls + '">' + (l.type === 't-hr' ? '' : (inline(l.text) || '&#8203;')) + '</div>';
+    });
+    var cc = 'ed-line ' + (cur.type === 'p' ? '' : cur.type) + (flashLast === 'cur' ? ' flash' : '');
+    out.push('<div class="' + cc + '">' + (cur.type === 't-hr' ? '' : inline(cur.text)) + '<span class="caret"></span></div>');
+    linesEl.innerHTML = out.join('');
+  }
+  function typeChar(ch) {
+    if (ch === ' ' && cur.type === 't-check' && /^\[x\]$/i.test(cur.text)) { cur.type = 't-check done'; cur.text = ''; render('cur'); return; }
+    if (ch === ' ' && cur.type === 'p') {
+      for (var i = 0; i < blockRules.length; i++) {
+        if (blockRules[i][0].test(cur.text)) {
+          cur.type = blockRules[i][1]; cur.text = '';
+          if (cur.type === 't-hr') { lines.push(cur); cur = { type: 'p', text: '' }; render(lines.length - 1); }
+          else render('cur');
+          return;
+        }
+      }
+    }
+    var before = cur.text;
+    cur.text += ch;
+    // reminder: done on Return; emoji/inline conversion is shown live
+    render(inline(before) !== inline(cur.text) && /[*=~`)\:]$/.test(ch) && inline(cur.text).indexOf('<') !== -1 ? 'cur' : null);
+  }
+  function enter() {
+    var reminder = /@(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)( \d{1,2}(am|pm))?$/i;
+    if (reminder.test(cur.text)) cur.text = cur.text.replace(reminder, '').replace(/\s+$/, '') + ' ⏰';
+    if (cur.type === 't-code' && cur.text === '') { cur.type = 'p'; render(); return; }
+    var keep = /t-check|t-code|t-bullet|t-quote/.test(cur.type) && cur.text !== '' ? cur.type.replace(' done', '') : 'p';
+    lines.push(cur); cur = { type: keep, text: '' };
+    if (lines.length > 11) lines.shift();
+    render(lines.length - 1);
+  }
+  function backspace() {
+    if (cur.text.length) cur.text = cur.text.slice(0, -1);
+    else if (cur.type !== 'p') cur.type = 'p';
+    else if (lines.length) { cur = lines.pop(); }
+    render();
+  }
+
+  // Autoplay script
+  var script = [
+    '# Weekend plan\n',
+    '## Saturday\n',
+    '[] Farmers market @saturday 9am\n',
+    '[x] Return library books\n',
+    'Try the **new** bakery, the ==cardamom buns== :fire:\n',
+    '> Rest is productive too.\n',
+    '---',
+    '```npm run build\n\n',
+    'Ask ~~Sam~~ Alex about *the* trip\n'
+  ].join('');
+  var si = 0, timer = null;
+  function step() {
+    if (userMode) return;
+    if (si >= script.length) { timer = setTimeout(function () { lines = []; cur = { type: 'p', text: '' }; si = 0; render(); step(); }, 3800); return; }
+    var ch = script[si++];
+    if (ch === '\n') enter(); else typeChar(ch);
+    var d = ch === '\n' ? 380 : ch === ' ' ? 110 : 45 + Math.random() * 60;
+    timer = setTimeout(step, reduce ? 5 : d);
+  }
+  function startUser() {
+    if (!userMode) {
+      userMode = true; clearTimeout(timer);
+      lines = []; cur = { type: 'p', text: '' }; render();
+      hint.classList.add('mine'); hintText.textContent = 'your turn · try # space, [] space, **bold**';
+    }
+    input.focus({ preventScroll: true });
+  }
+  editor.addEventListener('click', startUser);
+  editor.addEventListener('keydown', function (e) { if (!userMode && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); startUser(); } });
+  input.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Enter') { e.preventDefault(); enter(); }
+    else if (e.key === 'Backspace') { e.preventDefault(); backspace(); }
+  });
+  input.addEventListener('input', function () {
+    var v = input.value; input.value = '';
+    for (var i = 0; i < v.length; i++) typeChar(v[i]);
+  });
+  render();
+  // start the demo when it scrolls into view
+  var started = false;
+  new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && !started) { started = true; setTimeout(step, 700); } }); }, { threshold: .3 }).observe(editor);
+
+  /* ---- search mock ---- */
+  var queries = [
+    ['lisbon tram', [['Trip to Lisbon', 'Tram <em>28</em> tickets… <em>Lisbon</em> old town'], ['Packing list', 'adapter for <em>Lisbon</em>, <em>tram</em> card']]],
+    ['wifi cabin', [['Cabin weekend', 'the <em>wifi</em> password is on the fridge'], ['House notes', '<em>cabin</em> router: <em>wifi</em>‑guest']]],
+    ['sourdough starter', [['Sourdough', 'feed the <em>starter</em> at 9pm… <em>sourdough</em> loaf']]]
+  ];
+  var sq = document.getElementById('sq'), sr = document.getElementById('sr'), qi = 0;
+  function runQuery() {
+    var q = queries[qi % queries.length], k = 0; qi++;
+    sr.innerHTML = ''; sq.textContent = '';
+    (function t() {
+      if (k <= q[0].length) { sq.textContent = q[0].slice(0, k++); setTimeout(t, 70); return; }
+      sr.innerHTML = q[1].map(function (r, i) { return '<div class="r' + (i === 0 ? ' sel' : '') + '"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join('');
+      setTimeout(runQuery, 3200);
+    })();
+  }
+  runQuery();
+
+  /* ---- slash menu ---- */
+  var slashItems = [['T', 'Title', '#'], ['H', 'Heading', '##'], ['☑', 'Checklist', '[]'], ['{}', 'Code Block', '```'], ['💡', 'Callout', ''], ['📄', 'Meeting notes', 'template'], ['📅', 'Today’s date', '{{date}}']];
+  var slashEl = document.getElementById('slash'), slI = 0;
+  function drawSlash() {
+    slashEl.innerHTML = slashItems.slice(0, 5).map(function (it, i) {
+      var idx = (slI + i) % slashItems.length; it = slashItems[idx];
+      return '<div class="' + (i === 0 ? 'sel' : '') + '"><i>' + it[0] + '</i>' + it[1] + '<small>' + esc(it[2]) + '</small></div>';
+    }).join('');
+    slI++;
+  }
+  drawSlash(); setInterval(drawSlash, 1600);
+
+  /* ---- format bar paint: one highlight dot in the current color, plus a color wheel ---- */
+  var colors = [['mint', '#bdf0d8'], ['purple', '#d9c8ff'], ['pink', '#ffc8e1'], ['orange', '#ffd5a8'], ['blue', '#c4dcff']], ci = 0;
+  var fbar = document.getElementById('fbar'), paint = document.getElementById('paint');
+  var dot = document.createElement('button');
+  dot.className = 'sw on'; dot.title = 'Highlight'; dot.setAttribute('aria-label', 'Highlight in the current color');
+  var wheel = document.createElement('button');
+  wheel.className = 'sw wheel'; wheel.title = 'Choose highlight color'; wheel.setAttribute('aria-label', 'Choose highlight color');
+  function setColor(i) { ci = i % colors.length; dot.style.background = colors[ci][1]; dot.title = 'Highlight (' + colors[ci][0] + ')'; }
+  dot.addEventListener('click', function () { paint.style.background = paint.style.background ? '' : colors[ci][1]; });
+  wheel.addEventListener('click', function () { setColor(ci + 1); paint.style.background = colors[ci][1]; });
+  fbar.appendChild(dot); fbar.appendChild(wheel);
+  setColor(0); paint.style.background = colors[0][1];
+
+  /* ---- keycaps react to the real keyboard ---- */
+  function caps(key, down) {
+    root.querySelectorAll('kbd.cap').forEach(function (k) {
+      if (k.dataset.key.toLowerCase() === key.toLowerCase()) k.classList.toggle('down', down);
+    });
+  }
+  window.addEventListener('keydown', function (e) { if (document.activeElement !== input) caps(e.key, true); });
+  window.addEventListener('keyup', function (e) { caps(e.key, false); if (e.key === 'Meta') root.querySelectorAll('kbd.cap.down').forEach(function (k) { k.classList.remove('down'); }); });
+  window.addEventListener('blur', function () { root.querySelectorAll('kbd.cap.down').forEach(function (k) { k.classList.remove('down'); }); });
+  // gentle idle demo: press the caps in sequence
+  if (!reduce) {
+    var seqs = [['Meta', 's'], ['Alt', 'Meta', 'm'], ['Meta', 'r'], ['/'], ['Meta', 'j']], sx = 0;
+    setInterval(function () {
+      var s = seqs[sx++ % seqs.length];
+      s.forEach(function (k, i) { setTimeout(function () { caps(k, true); }, i * 120); });
+      setTimeout(function () { s.forEach(function (k) { caps(k, false); }); }, 700);
+    }, 2400);
+  }
+
+  /* ---- before / after slider ---- */
+  var ba = document.getElementById('ba'), knob = ba.querySelector('.ba-knob'), dragging = false;
+  function setSplit(p) { p = Math.max(4, Math.min(96, p)); ba.style.setProperty('--split', p + '%'); knob.setAttribute('aria-valuenow', Math.round(p)); }
+  function fromEvent(e) { var r = ba.getBoundingClientRect(); var x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left; setSplit(x / r.width * 100); }
+  ba.addEventListener('pointerdown', function (e) { dragging = true; fromEvent(e); ba.setPointerCapture && ba.setPointerCapture(e.pointerId); });
+  window.addEventListener('pointermove', function (e) { if (dragging) fromEvent(e); });
+  window.addEventListener('pointerup', function () { dragging = false; });
+  knob.addEventListener('keydown', function (e) {
+    var v = +knob.getAttribute('aria-valuenow');
+    if (e.key === 'ArrowLeft') { setSplit(v - 5); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { setSplit(v + 5); e.preventDefault(); }
+  });
+  // sweep once when it comes into view
+  var swept = false;
+  new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting && !swept && !reduce) {
+        swept = true; var t0 = performance.now();
+        (function anim(t) { var k = Math.min(1, (t - t0) / 1800); setSplit(50 + Math.sin(k * Math.PI * 2) * 32 * (1 - k * .6)); if (k < 1 && !dragging) requestAnimationFrame(anim); })(t0);
+      }
+    });
+  }, { threshold: .5 }).observe(ba);
+
+  /* ---- reveal on scroll ---- */
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }); }, { threshold: .12 });
+  root.querySelectorAll('.rv').forEach(function (el, i) { el.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(el); });
+
+  /* ---- markdown marker trail (desktop only) ---- */
+  if (!reduce && window.matchMedia('(pointer: fine)').matches) {
+    var marks = ['#', '*', '**', '==', '~~', '>', '[]', '`', '/'], last = 0;
+    window.addEventListener('pointermove', function (e) {
+      var now = performance.now(); if (now - last < 90) return; last = now;
+      if (e.target.closest && e.target.closest('.mac, .ba, .tile, .card-flip')) return;
+      var s = document.createElement('span'); s.className = 'trail';
+      s.textContent = marks[Math.floor(Math.random() * marks.length)];
+      s.style.left = e.clientX + 8 + 'px'; s.style.top = e.clientY + 8 + 'px';
+      root.appendChild(s); setTimeout(function () { s.remove(); }, 1000);
+    });
+  }
+})();
+</script>
+</body>
+</html>
