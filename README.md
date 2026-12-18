@@ -76,13 +76,13 @@ You need Xcode (or the Xcode Command Line Tools).
 swift test                      # runs the unit tests for the Markdown rules and search
 ```
 
-The script signs ad-hoc by default. To ship a build other people can open without warnings, set `CODESIGN_IDENTITY="Developer ID Application: …"` and `NOTARY_PROFILE=<notarytool profile>`.
+The script signs ad-hoc by default, which is all you need on your own Mac. Release builds are signed with a Developer ID certificate and notarized by Apple, so they open on other Macs without warnings: set `CODESIGN_IDENTITY` and `NOTARY_PROFILE` (or put them in `scripts/signing.env`). [RELEASING.md](RELEASING.md) covers the one-time Apple setup and the release checklist.
 
 Ad-hoc signed builds get a new signature every time you rebuild, so macOS forgets the Accessibility permission. After installing a rebuilt copy, remove NoteMark from the Accessibility list and add it again.
 
 ### Releasing updates
 
-Check for Updates reads the GitHub "latest release" API of the public, binaries-only repo [arvindkumar-k/NoteMark-releases](https://github.com/arvindkumar-k/NoteMark-releases) (set `UPDATE_FEED_URL` to change it). This source repo is private, so publish releases there, not here: tag the version (for example `v0.2.0`) and attach the DMG. Copies older than 0.1.3 still read this repo's feed and stop seeing updates once it is private.
+Check for Updates reads the GitHub "latest release" API of the public, binaries-only repo [arvindkumar-k/NoteMark-releases](https://github.com/arvindkumar-k/NoteMark-releases) (set `UPDATE_FEED_URL` to change it). This source repo is private, so publish releases there, not here: tag the version (for example `v0.2.0`) and attach the signed, notarized DMG (see [RELEASING.md](RELEASING.md)). Copies older than 0.1.3 still read this repo's feed and stop seeing updates once it is private.
 
 ## How it works
 
