@@ -154,6 +154,38 @@ final class NotesBridge {
         return el
     }
 
+    /// Puts keyboard focus in the open note's body (not the note list or the
+    /// search field), keeping the caret where it was, or at `caretAtEnd`.
+    @discardableResult
+    func focusNoteBody(caretAtEnd: Bool = false) -> Bool {
+        guard let app = appElement() else { return false }
+        if let el = focusedTextArea() {
+            if caretAtEnd, let len = AX.number(el, kAXNumberOfCharactersAttribute as String) {
+                select(NSRange(location: len, length: 0), in: el)
+            }
+            return true
+        }
+        let window = AX.element(app, kAXFocusedWindowAttribute as String) ?? AX.element(app, kAXMainWindowAttribute as String)
+        guard let window else { return false }
+        // The note editor is the biggest text area in the window.
+        var best: (AXUIElement, CGFloat)?
+        for el in all(in: window) where AX.role(el) == (kAXTextAreaRole as String) {
+            var size = CGSize.zero
+            if let v = AX.copy(el, kAXSizeAttribute as String), CFGetTypeID(v) == AXValueGetTypeID() {
+                _ = AXValueGetValue(v as! AXValue, .cgSize, &size)
+            }
+            let area = size.width * size.height
+            if best == nil || area > best!.1 { best = (el, area) }
+        }
+        guard let el = best?.0 else { return false }
+        let ok = AX.set(el, kAXFocusedAttribute as String, kCFBooleanTrue)
+        if caretAtEnd, let len = AX.number(el, kAXNumberOfCharactersAttribute as String) {
+            select(NSRange(location: len, length: 0), in: el)
+        }
+        Log.write("focusNoteBody: \(ok)")
+        return ok
+    }
+
     func textState() -> NoteTextState? {
         guard let focused = focusedElement() else {
             Log.write("textState: no focused element in Notes")

@@ -38,9 +38,12 @@ With the Korean input source, `₩₩₩` works like ```` ``` ````.
 
 ## Shortcuts and tools
 
-- **⌘S** in Notes: search every note. Only notes containing every word you type are shown, with each match in context.
+- **⌘S** in Notes: search every note. Only notes containing every word you type are shown, with each match in context. `#tag` finds notes with that Notes tag (needs Full Disk Access, because Notes keeps tags in its database). The last row, **Create note “…”**, makes a new note titled with what you typed.
 - **⌥⌘M** anywhere: the same search over whatever app you're in. Return opens the note in Notes.
-- **⌘R** in Notes: backlinks, the notes that link to the one you're reading.
+- **⌘R** in Notes: backlinks, the notes that link to the one you're reading (links made with `>>` and pasted note links).
+- **Esc** closes any of these panels and puts the caret back in your note.
+- **Hold ⌘** in Notes for about a second: the cheat sheet appears over Notes until you let go.
+- **Priority**: **⌃⌘1** marks the line ‼️ (high), **⌃⌘2** ❗️ (medium), **⌃⌘3** ⬇️ (low); the same keys again remove it, **⌃⌘0** clears. Also `/high`, `/medium`, `/low` in the slash menu, and ⌘J › “‼️ High priority items” lists every note with that marker.
 - **Linking notes**: type `>>` (Notes' own note-link picker) or choose **Link to Note** in the `/` menu. ⌘R then lists every note linking back.
 - **/** in a note: slash commands (Title, Heading, Checklist, Code Block, Quote, Divider, Table, date, time…) and your templates. Every note in a Notes folder called **Templates** becomes a template; `{{date}}` and `{{time}}` are filled in when you insert it.
 - **Emoji**: type `:` and at least two letters (`:fire`) for suggestions, or a full code like `:tada:`.
@@ -50,7 +53,7 @@ With the Korean input source, `₩₩₩` works like ```` ``` ````.
 - **⌘J** in Notes: jump palette for recent notes, any note, folders, `#tags` and NoteMark commands.
 - **Select text**: a format bar appears with bold, italic, underline, strikethrough, link, and highlight in five colors (purple, pink, orange, mint, blue).
 
-The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, settings, and **Check for Updates…**. If something stops working (for example after a macOS update changes Notes), the icon turns into a warning triangle and the menu says what's wrong.
+The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, settings, **Contact Developer…** (emails support@notemark.shop), and **Check for Updates…**. If something stops working (for example after a macOS update changes Notes), the icon turns into a warning triangle and the menu says what's wrong.
 
 ## Permissions
 
@@ -59,7 +62,7 @@ The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, se
 | Accessibility (required; on macOS 27 it is "System & App Protection Override › Choose Apps › Notes") | Read the marker you just typed and press Notes' Format menu items. NoteMark never monitors your keyboard; ⌥⌘M, ⌘S and ⌘R are ordinary shortcuts. Input Monitoring is not needed. |
 | Automation › Notes | Asked the first time you search or use a template, to list notes and open the one you pick. |
 | Reminders | Asked the first time a line ends in `@date`. |
-| Full Disk Access (optional) | Only for backlinks: NoteMark opens Notes' database read-only. Everything else works without it. |
+| Full Disk Access (optional) | Only for backlinks and #tag search: NoteMark opens Notes' database read-only. Everything else works without it. |
 
 Update checks are off until you allow them; NoteMark asks once on first launch.
 

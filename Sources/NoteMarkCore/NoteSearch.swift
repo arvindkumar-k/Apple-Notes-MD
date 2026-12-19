@@ -4,11 +4,15 @@ public struct NoteRecord: Equatable, Sendable, Identifiable {
     public let id: String
     public let title: String
     public let text: String
+    /// Notes' own tags (`#work`). Notes stores these as inline attachments, so
+    /// they are often missing from `text`; NoteMark fills them in separately.
+    public var tags: [String]
 
-    public init(id: String, title: String, text: String) {
+    public init(id: String, title: String, text: String, tags: [String] = []) {
         self.id = id
         self.title = title
         self.text = text
+        self.tags = tags
     }
 }
 
@@ -44,17 +48,34 @@ public enum NoteSearch {
             let hay = (note.title + "\n" + note.text) as NSString
             var allFound = true
             var found: [NSRange] = []
+            var tagHits = 0
             for t in terms {
+                if isTag(t), hasTag(note, t) { tagHits += 1; continue }
                 let r = hay.range(of: t, options: [.caseInsensitive, .diacriticInsensitive])
                 if r.location == NSNotFound { allFound = false; break }
                 found.append(r)
             }
             guard allFound else { continue }
             let titleHits = terms.filter { note.title.localizedCaseInsensitiveContains($0) }.count
-            let snippets = makeSnippets(text: note.text as NSString, terms: terms, limit: maxSnippets)
-            hits.append(SearchHit(note: note, snippets: snippets, score: titleHits * 10 + snippets.count))
+            var snippets = makeSnippets(text: note.text as NSString, terms: terms, limit: maxSnippets)
+            if snippets.isEmpty && tagHits > 0 {
+                let line = note.tags.map { "#" + $0 }.joined(separator: " ")
+                let ns = line as NSString
+                let marks = terms.filter(isTag).map { ns.range(of: $0, options: [.caseInsensitive, .diacriticInsensitive]) }
+                    .filter { $0.location != NSNotFound }
+                snippets = [SearchSnippet(text: line, matches: marks)]
+            }
+            hits.append(SearchHit(note: note, snippets: snippets, score: titleHits * 10 + tagHits * 5 + snippets.count))
         }
         return hits.sorted { $0.score == $1.score ? $0.note.title < $1.note.title : $0.score > $1.score }
+    }
+
+    static func isTag(_ term: String) -> Bool { term.count > 1 && term.hasPrefix("#") }
+
+    /// `#wor` matches a note tagged `#work`, like typing in Notes' tag browser.
+    static func hasTag(_ note: NoteRecord, _ term: String) -> Bool {
+        let want = term.dropFirst().lowercased()
+        return note.tags.contains { $0.lowercased().hasPrefix(want) }
     }
 
     static func makeSnippets(text: NSString, terms: [String], limit: Int, radius: Int = 40) -> [SearchSnippet] {

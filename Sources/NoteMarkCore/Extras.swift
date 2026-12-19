@@ -164,6 +164,9 @@ public enum Palette {
                 let t = ns.substring(with: m.range(at: 1)).lowercased()
                 if seen.insert(t).inserted { counts[t, default: 0] += 1 }
             }
+            for t in n.tags {
+                if seen.insert(t.lowercased()).inserted { counts[t.lowercased(), default: 0] += 1 }
+            }
         }
         return counts.map { ($0.key, $0.value) }.sorted { $0.count == $1.count ? $0.tag < $1.tag : $0.count > $1.count }
     }
@@ -176,5 +179,80 @@ public enum Palette {
         if t.hasPrefix(q) { return 3 }
         if t.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains(where: { $0.hasPrefix(q) }) { return 2 }
         return t.contains(q) ? 1 : 0
+    }
+}
+
+// MARK: Priority markers
+
+/// Importance markers put at the start of a line: ‼️ high, ❗️ medium, ⬇️ low
+/// (the blue down arrow, like Outlook's low-importance flag).
+public enum Priority: Int, CaseIterable, Sendable {
+    case high = 1, medium = 2, low = 3
+
+    public var marker: String {
+        switch self {
+        case .high: return "‼️"
+        case .medium: return "❗️"
+        case .low: return "\u{2B07}\u{FE0F}"
+        }
+    }
+
+    public var name: String {
+        switch self {
+        case .high: return "High priority"
+        case .medium: return "Medium priority"
+        case .low: return "Low priority"
+        }
+    }
+
+    /// What to type in search to find every line with this marker.
+    public var searchToken: String { marker }
+
+    private static let variants: [(String, Priority)] = [
+        ("\u{203C}\u{FE0F}", .high), ("\u{203C}", .high),
+        ("\u{2757}\u{FE0F}", .medium), ("\u{2757}", .medium), ("\u{2755}", .medium),
+        ("\u{2B07}\u{FE0F}", .low), ("\u{2B07}", .low), ("\u{1F53D}", .low),
+    ]
+
+    /// The marker at the start of `line` (after any leading spaces), with the
+    /// UTF-16 range it covers including one following space.
+    public static func marker(atStartOf line: String) -> (priority: Priority, range: NSRange)? {
+        let ns = line as NSString
+        var i = 0
+        while i < ns.length, ns.character(at: i) == 0x20 || ns.character(at: i) == 0x09 { i += 1 }
+        let rest = ns.substring(from: i)
+        for (v, p) in variants where rest.hasPrefix(v) {
+            var len = (v as NSString).length
+            if i + len < ns.length, ns.character(at: i + len) == 0x20 { len += 1 }
+            return (p, NSRange(location: i, length: len))
+        }
+        return nil
+    }
+
+    /// The edit that sets line `line` to `priority` (nil clears the marker).
+    /// Choosing the marker the line already has removes it, so a shortcut toggles.
+    /// Returns the range inside `line` to replace and the replacement text.
+    public static func edit(line: String, to priority: Priority?) -> (range: NSRange, replacement: String) {
+        if let existing = marker(atStartOf: line) {
+            if priority == nil || existing.priority == priority { return (existing.range, "") }
+            return (existing.range, priority!.marker + " ")
+        }
+        guard let priority else { return (NSRange(location: 0, length: 0), "") }
+        let ns = line as NSString
+        var i = 0
+        while i < ns.length, ns.character(at: i) == 0x20 || ns.character(at: i) == 0x09 { i += 1 }
+        return (NSRange(location: i, length: 0), priority.marker + " ")
+    }
+}
+
+// MARK: Templates
+
+public enum TemplateHTML {
+    /// Notes' AppleScript `body` is a UTF-8 HTML fragment with no charset.
+    /// Pasted as-is, the pasteboard reader falls back to Latin-1 and emoji turn
+    /// into "ðŸ˜ƒ". Declaring the charset keeps them intact.
+    public static func pasteable(_ html: String) -> String {
+        if html.range(of: "charset", options: .caseInsensitive) != nil { return html }
+        return "<meta charset=\"utf-8\">" + html
     }
 }

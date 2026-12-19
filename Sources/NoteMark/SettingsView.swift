@@ -11,6 +11,7 @@ final class SettingsModel: ObservableObject {
     @Published var slashCommands = Prefs.slashCommands { didSet { Prefs.slashCommands = slashCommands } }
     @Published var formatBar = Prefs.formatBar { didSet { Prefs.formatBar = formatBar } }
     @Published var searchShortcuts = Prefs.searchShortcuts { didSet { Prefs.searchShortcuts = searchShortcuts } }
+    @Published var holdCommandCheatSheet = Prefs.holdCommandCheatSheet { didSet { Prefs.holdCommandCheatSheet = holdCommandCheatSheet } }
     @Published var templatesFolder = Prefs.templatesFolder { didSet { Prefs.templatesFolder = templatesFolder } }
     @Published var emoji = Prefs.emoji { didSet { Prefs.emoji = emoji } }
     @Published var titledLinks = Prefs.titledLinks { didSet { Prefs.titledLinks = titledLinks } }
@@ -69,7 +70,8 @@ struct SettingsView: View {
                 Toggle("Inline styles (**bold**, *italic*, ~~strike~~, ==highlight==, links)", isOn: $model.inlineStyles)
                 Toggle("Slash commands ( / )", isOn: $model.slashCommands)
                 Toggle("Format bar on selected text", isOn: $model.formatBar)
-                Toggle("⌘S search, ⌘R backlinks and ⌘J jump inside Notes", isOn: $model.searchShortcuts)
+                Toggle("⌘S search, ⌘R backlinks, ⌘J jump and ⌃⌘1–3 priority inside Notes", isOn: $model.searchShortcuts)
+                Toggle("Hold ⌘ in Notes to show the cheat sheet", isOn: $model.holdCommandCheatSheet)
                 Toggle("Emoji (:name and :name:)", isOn: $model.emoji)
                 Toggle("Pasted URLs become links with the page title", isOn: $model.titledLinks)
             }
@@ -104,6 +106,13 @@ struct SettingsView: View {
                 Toggle("Check for updates automatically", isOn: $model.updateChecks)
                 Button("Check Now") { Task { await Updater.shared.check(userInitiated: true) } }
             }
+            Section("Contact") {
+                HStack {
+                    Text("Questions, bugs or ideas? Email \(Support.email)")
+                    Spacer()
+                    Button("Contact Developer…") { Support.contact() }
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -123,7 +132,7 @@ struct SettingsView: View {
                               detail: "Asked the first time you search or use templates. Lets NoteMark list your notes and open them.",
                               action: Permissions.openAutomationSettings)
                 PermissionRow(title: "Full Disk Access", granted: model.fullDisk,
-                              detail: "Optional, only for backlinks (⌘R). NoteMark opens Notes' database read-only. Everything else works without it.",
+                              detail: "Optional, for backlinks (⌘R) and searching Notes' own #tags. NoteMark opens Notes' database read-only. Everything else works without it.",
                               action: Permissions.openFullDiskAccessSettings)
             }
             Section {
@@ -158,7 +167,7 @@ private struct PermissionRow: View {
 }
 
 struct CheatSheet: View {
-    private let rows: [(String, String)] = [
+    static let rows: [(String, String)] = [
         ("# + Space", "Title"),
         ("## + Space", "Heading"),
         ("### + Space", "Subheading"),
@@ -179,20 +188,24 @@ struct CheatSheet: View {
         (">>", "Link to another note"),
         ("Paste a URL", "Link titled with the page name"),
         ("task @tomorrow 3pm ↩", "Apple Reminder"),
-        ("⌘J in Notes", "Jump to a note, folder, #tag or command"),
-        ("⌘S in Notes", "Search inside Notes"),
-        ("⌥⌘M anywhere", "Search from any app"),
+        ("⌘J in Notes", "Jump by name: recent notes, folders, #tags, commands"),
+        ("⌘S in Notes", "Search inside every note (#tag works too); last row creates a note"),
+        ("⌥⌘M anywhere", "Same search from any app"),
         ("⌘R in Notes", "Backlinks to the open note"),
+        ("esc", "Close the panel and go back to the note"),
+        ("⌃⌘1 / 2 / 3", "Mark the line ‼️ high / ❗️ medium / ⬇️ low (again to remove)"),
+        ("⌃⌘0", "Clear the line's priority marker"),
+        ("Hold ⌘", "Show this cheat sheet over Notes"),
         ("Select text", "Format bar: bold, italic, underline, strikethrough, link, highlight colors"),
     ]
 
     var body: some View {
         ScrollView {
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 10) {
-                ForEach(rows.indices, id: \.self) { i in
+                ForEach(Self.rows.indices, id: \.self) { i in
                     GridRow {
-                        Text(rows[i].0).font(.system(.body, design: .monospaced))
-                        Text(rows[i].1).foregroundStyle(.secondary)
+                        Text(Self.rows[i].0).font(.system(.body, design: .monospaced))
+                        Text(Self.rows[i].1).foregroundStyle(.secondary)
                     }
                 }
             }
