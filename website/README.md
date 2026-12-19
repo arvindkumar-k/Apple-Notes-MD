@@ -18,3 +18,7 @@ To ship a change: edit `index.html`, run `build.py`, commit, then copy `dist/not
 All styles are scoped under `#nm`, so the theme's CSS doesn't leak in.
 
 The download buttons point at `https://github.com/arvindkumar-k/NoteMark-releases/releases/latest`, so publishing a GitHub release with the `.dmg` attached in NoteMark-releases (not in this repo) is all it takes to ship a new version.
+
+## notemark.shop
+
+https://notemark.shop (Hostinger, account u893456374, static site) serves a small `index.html` in `public_html` that loads the same two jsDelivr files from NoteMark-releases. To update it, swap the commit hash there too (Hostinger connector `hosting_files_upload`, or hPanel File Manager).

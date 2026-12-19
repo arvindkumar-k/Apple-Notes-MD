@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NoteMark · Markdown, melted into Apple Notes</title>
-<meta name="description" content="NoteMark is a free Mac menu bar app that turns Markdown you type in Apple Notes into real Notes formatting. Slash commands, search, backlinks, templates and more.">
+<meta name="description" content="NoteMark is a Mac menu bar app that turns Markdown you type in Apple Notes into real Notes formatting. Slash commands, search, backlinks, templates and more. Launch price US$5.99, one-time.">
 <meta property="og:title" content="NoteMark · Markdown, melted into Apple Notes">
-<meta property="og:description" content="Type Markdown in Apple Notes. Get real Notes formatting. Free for Mac.">
+<meta property="og:description" content="Type Markdown in Apple Notes. Get real Notes formatting. Launch price US$5.99 for Mac.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Caveat:wght@500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -83,6 +83,13 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 #nm .nm-btn-ghost { border: 1.5px solid rgba(31,28,22,.18); color: var(--ink); background: transparent; }
 #nm .nm-btn-ghost:hover { border-color: var(--ink); }
 #nm .nm-btn-sm { padding: 9px 16px; font-size: 14px; }
+
+/* ---------- launch ribbon ---------- */
+#nm .nm-ribbon { background: var(--ink); color: var(--paper); font-size: 14px; text-align: center; padding: 9px 16px; }
+#nm .nm-ribbon b { color: var(--gold); font-weight: 700; }
+#nm .nm-ribbon s { opacity: .6; }
+#nm .nm-ribbon a { text-decoration: underline; text-underline-offset: 3px; margin-left: 6px; white-space: nowrap; }
+#nm .nm-eyebrow .tag { background: var(--gold); color: var(--ink); border-radius: 999px; padding: 1px 8px; font-weight: 600; }
 
 /* ---------- Hero ---------- */
 #nm .nm-hero { position: relative; padding: 70px 0 40px; }
@@ -321,6 +328,43 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 #nm .p-ico svg { stroke: var(--gold); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #nm .lock-big { position: absolute; right: -40px; top: -40px; font-family: var(--serif); font-size: 420px; line-height: 1; color: rgba(242,184,0,.06); pointer-events: none; }
 
+/* ---------- pricing ---------- */
+#nm .price-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 26px; align-items: stretch; }
+#nm .price-card {
+  position: relative; background: #fff; border: 2px solid var(--ink); border-radius: 28px; padding: 40px 36px 34px;
+  box-shadow: 10px 10px 0 var(--gold);
+}
+#nm .sale-badge {
+  position: absolute; top: -16px; left: 30px; background: var(--gold); color: var(--ink); font-family: var(--mono); font-size: 12.5px; font-weight: 600;
+  padding: 6px 14px; border-radius: 999px; border: 2px solid var(--ink); transform: rotate(-2deg); letter-spacing: .03em;
+}
+#nm .price-row { display: flex; align-items: flex-end; gap: 14px; margin-top: 6px; flex-wrap: wrap; }
+#nm .price-now { font-family: var(--serif); font-size: 104px; line-height: .85; letter-spacing: -.03em; }
+#nm .price-now sup { font-size: .38em; vertical-align: .95em; margin-right: 2px; }
+#nm .price-was { font-size: 22px; color: var(--ink-3); padding-bottom: 8px; }
+#nm .price-was s { text-decoration-thickness: 2px; text-decoration-color: #c2410c; }
+#nm .price-was small { display: block; font-size: 13px; font-family: var(--mono); }
+#nm .price-terms { margin-top: 14px; font-family: var(--mono); font-size: 13.5px; color: var(--ink-2); }
+#nm .price-list { list-style: none; margin: 26px 0 28px; display: grid; gap: 11px; font-size: 16px; }
+#nm .price-list li { display: flex; gap: 12px; align-items: baseline; }
+#nm .price-list li::before { content: "✓"; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--hl-mint); display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; color: #17633e; transform: translateY(3px); }
+#nm .price-cta { display: grid; gap: 10px; }
+#nm .price-cta .nm-btn { justify-content: center; font-size: 16px; padding: 15px 22px; }
+#nm .nm-btn-gold { background: var(--gold); color: var(--ink); box-shadow: 0 6px 20px rgba(201,148,0,.35); border: 2px solid var(--ink); }
+#nm .nm-btn-gold:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(201,148,0,.45); }
+#nm .nm-buy-deal s { font-weight: 500; opacity: .55; text-decoration-thickness: 2px; text-decoration-color: #c2410c; }
+#nm .nm-buy-deal .off { background: #c2410c; color: #fff; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 7px; letter-spacing: .02em; }
+#nm .nm-btn[aria-disabled="true"] { opacity: .55; cursor: default; transform: none; box-shadow: none; }
+#nm .buy-note { font-size: 13.5px; color: var(--ink-2); text-align: center; }
+#nm .buy-note:empty { display: none; }
+#nm .fine { margin-top: 16px; font-size: 12.5px; color: var(--ink-3); text-align: center; }
+#nm .inbox { background: var(--paper-2); border: 1px solid var(--line); border-radius: 28px; padding: 36px 34px; }
+#nm .inbox h3 { font-family: var(--serif); font-weight: 400; font-size: 34px; letter-spacing: -.01em; margin-bottom: 20px; }
+#nm .inbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; font-size: 14.5px; }
+#nm .inbox-grid div { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed #dcd2b2; }
+#nm .inbox-grid div span:first-child { font-family: var(--mono); font-size: 12.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+#nm .compare { margin-top: 22px; font-size: 14px; color: var(--ink-2); }
+
 /* ---------- install ---------- */
 #nm .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: st; }
 #nm .step { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 26px 24px 24px; position: relative; }
@@ -376,6 +420,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   #nm .t-a, #nm .t-b, #nm .t-c, #nm .t-d, #nm .t-e, #nm .t-f, #nm .t-g { grid-column: span 2; }
   #nm .steps { grid-template-columns: 1fr 1fr; }
   #nm .p-grid { grid-template-columns: 1fr; }
+  #nm .price-grid { grid-template-columns: 1fr; }
   #nm .privacy { padding: 60px 28px; border-radius: 26px; }
   #nm .sticky-note, #nm .note-hand { display: none; }
   #nm .nav-links { display: none; }
@@ -384,6 +429,9 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 }
 @media (max-width: 560px) {
   #nm .steps { grid-template-columns: 1fr; }
+  #nm .inbox-grid { grid-template-columns: 1fr; }
+  #nm .price-card, #nm .inbox { padding: 34px 22px 28px; }
+  #nm .price-now { font-size: 84px; }
   #nm .ba-pane { padding: 30px 22px; }
   #nm .n-edit { padding: 22px 20px 50px; }
   #nm details p { padding-right: 0; }
@@ -397,6 +445,8 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 <body style="margin:0">
 <div id="nm">
 
+<div class="nm-ribbon">🎄 <b>Holiday launch sale:</b> NoteMark is US$5.99 <s>$9.99</s>, one-time, for a limited time.<a href="#pricing">See pricing →</a></div>
+
 <header class="nm-nav">
   <div class="nm-wrap">
     <a class="nm-brand" href="#top"><span class="brand-mark">#</span>NoteMark</a>
@@ -404,10 +454,11 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       <a href="#try">Try it</a>
       <a href="#markdown">Markdown</a>
       <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a class="nm-btn nm-btn-ink nm-btn-sm" href="#download" data-dl>Download</a>
+    <a class="nm-btn nm-btn-ink nm-btn-sm" href="#download" data-dl>Free trial</a>
   </div>
 </header>
 
@@ -415,17 +466,17 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 <section class="nm-hero ruled" id="top">
   <div class="nm-wrap nm-hero-grid">
     <div>
-      <span class="nm-eyebrow"><span class="dot"></span>Free for Mac · v0.1</span>
+      <span class="nm-eyebrow"><span class="dot"></span>New for Mac · <span class="tag">Launch price US$5.99</span></span>
       <h1 class="headline">Markdown,<br><span class="melt" id="melt"><span class="mk">*</span><span class="word">melted</span><span class="mk">*</span></span> into Notes.</h1>
       <p class="sub">NoteMark lives in your menu bar and quietly turns the Markdown you type in Apple Notes into real Notes formatting. Titles, checklists, code, highlights. Same app, same iCloud sync, hands never leave the keyboard.</p>
       <div class="cta-row">
         <a class="nm-btn nm-btn-ink" href="#download" data-dl>
           <svg width="16" height="18" viewBox="0 0 16 20" fill="currentColor"><path d="M13.3 10.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9C3 5 1.4 6 .6 7.6c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.9-1.1-2.9-4.2zM10.9 3.4c.7-.9 1.2-2 1-3.2-1 0-2.2.7-3 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.4z"/></svg>
-          Download for Mac
+          Download free trial
         </a>
-        <a class="nm-btn nm-btn-ghost" href="#try">Try it right here ↓</a>
+        <a class="nm-btn nm-btn-ghost nm-buy-deal" href="#pricing" data-buy>Buy for US$5.99 <s>US$9.99</s><span class="off">−40%</span></a>
       </div>
-      <p class="nm-specs">macOS 14 Sonoma or later · menu bar app · no account</p>
+      <p class="nm-specs">14 days free · then US$5.99 once (regularly $9.99) · macOS 14 Sonoma or later · no account</p>
     </div>
 
     <div class="stage" id="try">
@@ -593,6 +644,8 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
         <div class="mini">
           <div><span>:fire</span> &nbsp;emoji suggestions as you type 🔥</div>
           <div><span>/callout</span> &nbsp;💡 ⚠️ ℹ️ ✅ boxes and <span>/toggle</span> sections</div>
+          <div><span>/collapse</span> &nbsp;fold every section at once, <span>/expand</span> to open them</div>
+          <div><span>/table</span> &nbsp;tables, today's date and time from the slash menu</div>
           <div><span>@tomorrow 3pm</span> &nbsp;turns a line into an Apple Reminder ⏰</div>
           <div><span>https://…</span> &nbsp;pasted links get the page's real title</div>
           <div><span>Enabled</span> &nbsp;pause it anytime from the menu bar</div>
@@ -632,11 +685,67 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   </div>
 </section>
 
+<!-- PRICING -->
+<section class="nm-sec" id="pricing">
+  <div class="nm-wrap">
+    <div class="nm-sec-head rv">
+      <span class="kicker">05 · PRICING</span>
+      <h2>Pay once.<br><i>Keep it.</i></h2>
+      <p class="lede">No subscription, no account. Try every feature free for 14 days, then buy a license for your Macs. Launch buyers get 40% off.</p>
+    </div>
+    <div class="price-grid">
+      <div class="price-card rv">
+        <span class="sale-badge">🎄 HOLIDAY LAUNCH SALE</span>
+        <div class="price-row">
+          <div class="price-now"><sup>$</sup>5.99</div>
+          <div class="price-was"><s>$9.99</s><small>save $4 · USD</small></div>
+        </div>
+        <p class="price-terms">One-time purchase · up to 3 Macs</p>
+        <ul class="price-list">
+          <li>Every feature on this page, nothing held back</li>
+          <li>14-day free trial, no credit card</li>
+          <li>All 1.x updates included</li>
+          <li>Use it on up to 3 of your Macs</li>
+          <li>30-day money-back guarantee</li>
+        </ul>
+        <div class="price-cta">
+          <a class="nm-btn nm-btn-gold nm-buy-deal" href="#" data-buy>Buy NoteMark · US$5.99 <s>US$9.99</s><span class="off">−40%</span></a>
+          <a class="nm-btn nm-btn-ghost" href="#download" data-dl>Download the free trial</a>
+          <p class="buy-note" id="buyNote"></p>
+        </div>
+        <p class="fine">Launch price for a limited time. Sales tax or VAT is added at checkout where it applies.</p>
+      </div>
+      <div class="inbox rv">
+        <h3>What's in the box</h3>
+        <div class="inbox-grid">
+          <div><span># ## ###</span>Titles, headings, subheadings</div>
+          <div><span>[] [x]</span>Checklists</div>
+          <div><span>**  *  ~~</span>Bold, italic, strikethrough</div>
+          <div><span>==</span>Highlights</div>
+          <div><span>``` &gt; ---</span>Code, quotes, dividers</div>
+          <div><span>[a](url)</span>Links, auto-titled pastes</div>
+          <div><span>⌘S</span>Search in Notes</div>
+          <div><span>⌥⌘M</span>Search from any app</div>
+          <div><span>⌘R</span>Backlinks</div>
+          <div><span>⌘J</span>Jump palette</div>
+          <div><span>/</span>Slash commands &amp; templates</div>
+          <div><span>/callout</span>Callouts &amp; toggles</div>
+          <div><span>:fire</span>Emoji suggestions</div>
+          <div><span>@tomorrow</span>Apple Reminders</div>
+          <div><span>Aa</span>Format bar &amp; highlight colors</div>
+          <div><span>↻</span>One-click updates</div>
+        </div>
+        <p class="compare">Syncs through iCloud like any note, so your formatting shows up on iPhone and iPad too.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- INSTALL -->
 <section class="nm-sec" id="install">
   <div class="nm-wrap">
     <div class="nm-sec-head rv">
-      <span class="kicker">05 · SET UP IN A MINUTE</span>
+      <span class="kicker">06 · SET UP IN A MINUTE</span>
       <h2>Four steps.<br><i>Then just type.</i></h2>
     </div>
     <div class="steps">
@@ -656,7 +765,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
 <section class="nm-sec" id="faq">
   <div class="nm-wrap">
     <div class="nm-sec-head rv">
-      <span class="kicker">06 · GOOD QUESTIONS</span>
+      <span class="kicker">07 · GOOD QUESTIONS</span>
       <h2>Asked &amp; <i>answered</i>.</h2>
     </div>
     <div class="faq rv">
@@ -668,7 +777,10 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       <details><summary>Why would it ask for Full Disk Access?<span class="pm">+</span></summary><p>Only for backlinks, and only if you want them. NoteMark opens Notes' database read‑only to find which notes link to which. Everything else works without it.</p></details>
       <details><summary>Can I pause it?<span class="pm">+</span></summary><p>Any time. Flip the Enabled switch in the menu bar icon.</p></details>
       <details><summary>How do updates work?<span class="pm">+</span></summary><p>NoteMark asks once whether it may check for updates. If you say yes, it lets you know when a new version is out and installs it with one click.</p></details>
-      <details><summary>How much does it cost?<span class="pm">+</span></summary><p>Nothing. Every feature is free, with no account and no catch.</p></details>
+      <details><summary>How much does it cost?<span class="pm">+</span></summary><p>US$9.99 once, for up to 3 Macs. During the holiday launch sale it's US$5.99. There's no subscription and no account.</p></details>
+      <details><summary>How does the free trial work?<span class="pm">+</span></summary><p>Download NoteMark and every feature works for 14 days, no credit card needed. When you buy, you get a license key by email; paste it into NoteMark to keep going.</p></details>
+      <details><summary>Can I use it on more than one Mac?<span class="pm">+</span></summary><p>Yes, one license covers up to 3 Macs you use. Moved to a new Mac? Free up the old one and activate the new one.</p></details>
+      <details><summary>What if it's not for me?<span class="pm">+</span></summary><p>Ask for a refund within 30 days of buying and you'll get your money back, no questions asked.</p></details>
     </div>
   </div>
 </section>
@@ -679,15 +791,16 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   <div class="sticky-note sn2">⌘S finds <i>everything</i></div>
   <div class="sticky-note sn3">[] buy milk @tomorrow</div>
   <div class="nm-wrap">
-    <span class="kicker">FREE · MACOS 14+</span>
+    <span class="kicker">14-DAY FREE TRIAL · LAUNCH PRICE US$5.99</span>
     <h2>Go make<br>some <i>notes</i>.</h2>
     <div class="cta-row" style="margin-top:40px">
       <a class="nm-btn nm-btn-ink" href="https://github.com/arvindkumar-k/NoteMark-releases/releases/latest" id="dlBtn" style="font-size:17px;padding:16px 28px">
         <svg width="16" height="18" viewBox="0 0 16 20" fill="currentColor"><path d="M13.3 10.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-1.9-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9C3 5 1.4 6 .6 7.6c-1.8 3.1-.5 7.6 1.3 10.1.8 1.2 1.8 2.6 3.2 2.5 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.9-1.1-2.9-4.2zM10.9 3.4c.7-.9 1.2-2 1-3.2-1 0-2.2.7-3 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.4z"/></svg>
-        Download NoteMark
+        Download free trial
       </a>
+      <a class="nm-btn nm-btn-ghost nm-buy-deal" href="#" data-buy style="font-size:17px;padding:16px 28px">Buy · US$5.99 <s>US$9.99</s><span class="off">−40%</span></a>
     </div>
-    <p class="nm-specs">Universal .dmg · macOS 14 Sonoma or later</p>
+    <p class="nm-specs">Universal .dmg · macOS 14 Sonoma or later · one-time, up to 3 Macs</p>
   </div>
 </section>
 
@@ -697,6 +810,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
     <span class="sig">made somewhere along a distracted journey</span>
     <nav>
       <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/arvindkumar-k/NoteMark-releases/releases">Releases</a>
       <a href="https://distractedjourney.ca/">Distracted Journey</a>
@@ -711,6 +825,18 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var DL = document.getElementById('dlBtn').getAttribute('href');
   root.querySelectorAll('[data-dl]').forEach(function (a) { a.setAttribute('href', DL); });
+
+  /* ---- buy buttons: set BUY_URL to the Polar checkout link once the store is live ---- */
+  var BUY_URL = '';
+  root.querySelectorAll('[data-buy]').forEach(function (a) {
+    if (BUY_URL) { a.setAttribute('href', BUY_URL); return; }
+    a.setAttribute('href', '#pricing');
+    a.addEventListener('click', function (e) {
+      var note = document.getElementById('buyNote');
+      note.textContent = 'Checkout opens in a few days. Until then, the download works in full, so grab it now and buy at the launch price when the store goes live.';
+      if (a.closest('.price-cta')) e.preventDefault();
+    });
+  });
 
   /* ---- headline melt ---- */
   setTimeout(function () { document.getElementById('melt').classList.add('done'); }, reduce ? 0 : 1100);
