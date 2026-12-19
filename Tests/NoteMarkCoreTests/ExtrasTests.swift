@@ -81,9 +81,12 @@ final class PaletteTests: XCTestCase {
         XCTAssertEqual(off.replacement, "")
         XCTAssertEqual(off.range, NSRange(location: 0, length: ("‼️ " as NSString).length))
         // A different marker replaces it.
-        XCTAssertEqual(Priority.edit(line: "‼️ Pay rent", to: .low).replacement, "🔽 ")
+        XCTAssertEqual(Priority.edit(line: "‼️ Pay rent", to: .low).replacement, "⬇️ ")
         XCTAssertEqual(Priority.marker(atStartOf: "  ❗ later")?.priority, .medium)
         XCTAssertNil(Priority.marker(atStartOf: "Pay ‼️ rent"))
+        XCTAssertEqual(Priority.low.marker, "\u{2B07}\u{FE0F}")
+        XCTAssertEqual(Priority.marker(atStartOf: "🔽 older low marker")?.priority, .low)
+        XCTAssertEqual(Priority.marker(atStartOf: "⬇ no variation selector")?.priority, .low)
         XCTAssertEqual(Priority.edit(line: "Pay rent", to: nil).replacement, "")
         let notes = [NoteRecord(id: "1", title: "A", text: "‼️ Pay rent"), NoteRecord(id: "2", title: "B", text: "‼ old style")]
         XCTAssertTrue(NoteSearch.search(notes, query: Priority.high.searchToken).map(\.note.id).contains("1"))

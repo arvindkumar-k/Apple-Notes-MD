@@ -43,7 +43,7 @@ With the Korean input source, `₩₩₩` works like ```` ``` ````.
 - **⌘R** in Notes: backlinks, the notes that link to the one you're reading (links made with `>>` and pasted note links).
 - **Esc** closes any of these panels and puts the caret back in your note.
 - **Hold ⌘** in Notes for about a second: the cheat sheet appears over Notes until you let go.
-- **Priority**: **⌃⌘1** marks the line ‼️ (high), **⌃⌘2** ❗️ (medium), **⌃⌘3** 🔽 (low); the same keys again remove it, **⌃⌘0** clears. Also `/high`, `/medium`, `/low` in the slash menu, and ⌘J › “‼️ High priority items” lists every note with that marker.
+- **Priority**: **⌃⌘1** marks the line ‼️ (high), **⌃⌘2** ❗️ (medium), **⌃⌘3** ⬇️ (low); the same keys again remove it, **⌃⌘0** clears. Also `/high`, `/medium`, `/low` in the slash menu, and ⌘J › “‼️ High priority items” lists every note with that marker.
 - **Linking notes**: type `>>` (Notes' own note-link picker) or choose **Link to Note** in the `/` menu. ⌘R then lists every note linking back.
 - **/** in a note: slash commands (Title, Heading, Checklist, Code Block, Quote, Divider, Table, date, time…) and your templates. Every note in a Notes folder called **Templates** becomes a template; `{{date}}` and `{{time}}` are filled in when you insert it.
 - **Emoji**: type `:` and at least two letters (`:fire`) for suggestions, or a full code like `:tada:`.
@@ -53,7 +53,7 @@ With the Korean input source, `₩₩₩` works like ```` ``` ````.
 - **⌘J** in Notes: jump palette for recent notes, any note, folders, `#tags` and NoteMark commands.
 - **Select text**: a format bar appears with bold, italic, underline, strikethrough, link, and highlight in five colors (purple, pink, orange, mint, blue).
 
-The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, settings, and **Check for Updates…**. If something stops working (for example after a macOS update changes Notes), the icon turns into a warning triangle and the menu says what's wrong.
+The menu bar icon has an **Enabled** switch to pause NoteMark, a cheat sheet, settings, **Contact Developer…** (emails support@notemark.shop), and **Check for Updates…**. If something stops working (for example after a macOS update changes Notes), the icon turns into a warning triangle and the menu says what's wrong.
 
 ## Permissions
 

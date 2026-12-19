@@ -184,7 +184,8 @@ public enum Palette {
 
 // MARK: Priority markers
 
-/// Importance markers put at the start of a line: ‼️ high, ❗️ medium, 🔽 low.
+/// Importance markers put at the start of a line: ‼️ high, ❗️ medium, ⬇️ low
+/// (the blue down arrow, like Outlook's low-importance flag).
 public enum Priority: Int, CaseIterable, Sendable {
     case high = 1, medium = 2, low = 3
 
@@ -192,7 +193,7 @@ public enum Priority: Int, CaseIterable, Sendable {
         switch self {
         case .high: return "‼️"
         case .medium: return "❗️"
-        case .low: return "🔽"
+        case .low: return "\u{2B07}\u{FE0F}"
         }
     }
 
@@ -210,7 +211,7 @@ public enum Priority: Int, CaseIterable, Sendable {
     private static let variants: [(String, Priority)] = [
         ("\u{203C}\u{FE0F}", .high), ("\u{203C}", .high),
         ("\u{2757}\u{FE0F}", .medium), ("\u{2757}", .medium), ("\u{2755}", .medium),
-        ("\u{1F53D}", .low),
+        ("\u{2B07}\u{FE0F}", .low), ("\u{2B07}", .low), ("\u{1F53D}", .low),
     ]
 
     /// The marker at the start of `line` (after any leading spaces), with the

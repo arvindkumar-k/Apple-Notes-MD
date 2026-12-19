@@ -62,7 +62,7 @@ final class MarkdownController {
                 HotKey(keyCode: kVK_ANSI_S, modifiers: cmdKey) { SearchPanel.shared.showSearch() },
                 HotKey(keyCode: kVK_ANSI_R, modifiers: cmdKey) { SearchPanel.shared.showBacklinks() },
                 HotKey(keyCode: kVK_ANSI_J, modifiers: cmdKey) { SearchPanel.shared.showPalette() },
-                // ⌃⌘1/2/3 mark the line ‼️ / ❗️ / 🔽 (same key again removes it), ⌃⌘0 clears.
+                // ⌃⌘1/2/3 mark the line ‼️ / ❗️ / ⬇️ (same key again removes it), ⌃⌘0 clears.
                 HotKey(keyCode: kVK_ANSI_1, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.high) },
                 HotKey(keyCode: kVK_ANSI_2, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.medium) },
                 HotKey(keyCode: kVK_ANSI_3, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.low) },
@@ -76,7 +76,7 @@ final class MarkdownController {
 
     // MARK: Priority markers
 
-    /// Puts ‼️ / ❗️ / 🔽 at the start of the line with the caret, or removes it.
+    /// Puts ‼️ / ❗️ / ⬇️ at the start of the line with the caret, or removes it.
     func setPriority(_ priority: Priority?) {
         guard !busy else { return }
         busy = true

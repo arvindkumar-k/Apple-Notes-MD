@@ -106,6 +106,13 @@ struct SettingsView: View {
                 Toggle("Check for updates automatically", isOn: $model.updateChecks)
                 Button("Check Now") { Task { await Updater.shared.check(userInitiated: true) } }
             }
+            Section("Contact") {
+                HStack {
+                    Text("Questions, bugs or ideas? Email \(Support.email)")
+                    Spacer()
+                    Button("Contact Developer…") { Support.contact() }
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -186,7 +193,7 @@ struct CheatSheet: View {
         ("⌥⌘M anywhere", "Same search from any app"),
         ("⌘R in Notes", "Backlinks to the open note"),
         ("esc", "Close the panel and go back to the note"),
-        ("⌃⌘1 / 2 / 3", "Mark the line ‼️ high / ❗️ medium / 🔽 low (again to remove)"),
+        ("⌃⌘1 / 2 / 3", "Mark the line ‼️ high / ❗️ medium / ⬇️ low (again to remove)"),
         ("⌃⌘0", "Clear the line's priority marker"),
         ("Hold ⌘", "Show this cheat sheet over Notes"),
         ("Select text", "Format bar: bold, italic, underline, strikethrough, link, highlight colors"),

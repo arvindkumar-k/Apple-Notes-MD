@@ -120,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(search)
         add(menu, "Markdown Cheat Sheet", #selector(openCheatSheet))
         add(menu, "Settings…", #selector(openGeneral), key: ",")
+        add(menu, "Contact Developer…", #selector(contactDeveloper))
         menu.addItem(.separator())
         add(menu, "Save Diagnostics Report", #selector(saveDiagnostics))
         add(menu, "Check for Updates…", #selector(checkUpdates))
@@ -176,11 +177,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func checkUpdates() { Task { await Updater.shared.check(userInitiated: true) } }
     @objc private func saveDiagnostics() { Diagnostics.saveAndReveal() }
     @objc private func quit() { NSApp.terminate(nil) }
+    @objc private func contactDeveloper() { Support.contact() }
 
     @objc private func about() {
         NSApp.activate(ignoringOtherApps: true)
         NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "Markdown for Apple Notes. Free, private, no account."),
+            .credits: Support.credits,
         ])
     }
 
@@ -198,5 +200,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindow = window
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+}
+
+/// How to reach the developer.
+enum Support {
+    static let email = "support@notemark.shop"
+    static let website = URL(string: "https://notemark.shop")!
+
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    }
+
+    /// Opens a new email to support with the app and macOS version filled in.
+    @MainActor static func contact() {
+        let os = ProcessInfo.processInfo.operatingSystemVersionString
+        var c = URLComponents()
+        c.scheme = "mailto"
+        c.path = email
+        c.queryItems = [
+            URLQueryItem(name: "subject", value: "NoteMark \(version)"),
+            URLQueryItem(name: "body", value: "\n\n—\nNoteMark \(version), macOS \(os)"),
+        ]
+        if let url = c.url, NSWorkspace.shared.open(url) { return }
+        // No mail app set up: copy the address instead.
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(email, forType: .string)
+        let alert = NSAlert()
+        alert.messageText = "Contact the developer"
+        alert.informativeText = "Email \(email). The address is copied to your clipboard."
+        alert.runModal()
+    }
+
+    static var credits: NSAttributedString {
+        let s = NSMutableAttributedString(string: "Markdown for Apple Notes. Private, no account.\nQuestions or ideas: ")
+        s.append(NSAttributedString(string: email, attributes: [.link: URL(string: "mailto:\(email)")!]))
+        s.append(NSAttributedString(string: "\n"))
+        s.append(NSAttributedString(string: "notemark.shop", attributes: [.link: website]))
+        let p = NSMutableParagraphStyle()
+        p.alignment = .center
+        s.addAttributes([.paragraphStyle: p, .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)],
+                        range: NSRange(location: 0, length: s.length))
+        return s
     }
 }
