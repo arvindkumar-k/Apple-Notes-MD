@@ -44,6 +44,8 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
   position: relative;
 }
 #nm a { color: inherit; text-decoration: none; }
+#nm a.nm-mail { text-decoration: underline; text-underline-offset: 3px; }
+#nm a.nm-mail:hover { color: var(--ink); }
 #nm button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 #nm img, #nm svg { display: block; }
 #nm ::selection { background: var(--hl-mint); }
@@ -780,7 +782,8 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       <details><summary>How much does it cost?<span class="pm">+</span></summary><p>US$9.99 once, for up to 3 Macs. During the holiday launch sale it's US$5.99. There's no subscription and no account.</p></details>
       <details><summary>How does the free trial work?<span class="pm">+</span></summary><p>Download NoteMark and every feature works for 14 days, no credit card needed. When you buy, you get a license key by email; paste it into NoteMark to keep going.</p></details>
       <details><summary>Can I use it on more than one Mac?<span class="pm">+</span></summary><p>Yes, one license covers up to 3 Macs you use. Moved to a new Mac? Free up the old one and activate the new one.</p></details>
-      <details><summary>What if it's not for me?<span class="pm">+</span></summary><p>Ask for a refund within 30 days of buying and you'll get your money back, no questions asked.</p></details>
+      <details><summary>What if it's not for me?<span class="pm">+</span></summary><p>Ask for a refund within 30 days of buying and you'll get your money back, no questions asked. Just email <a class="nm-mail" href="mailto:support@notemark.shop">support@notemark.shop</a>.</p></details>
+      <details><summary>How do I get help?<span class="pm">+</span></summary><p>Email <a class="nm-mail" href="mailto:support@notemark.shop">support@notemark.shop</a> with a question, a bug, a lost license key or an idea. A real person reads every message.</p></details>
     </div>
   </div>
 </section>
@@ -801,6 +804,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       <a class="nm-btn nm-btn-ghost nm-buy-deal" href="#" data-buy style="font-size:17px;padding:16px 28px">Buy · US$5.99 <s>US$9.99</s><span class="off">−40%</span></a>
     </div>
     <p class="nm-specs">Universal .dmg · macOS 14 Sonoma or later · one-time, up to 3 Macs</p>
+    <p class="nm-specs">Questions? <a class="nm-mail" href="mailto:support@notemark.shop">support@notemark.shop</a></p>
   </div>
 </section>
 
@@ -812,6 +816,7 @@ body:has(#nm) { margin: 0; background: #fbf7ea; }
       <a href="#features">Features</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">FAQ</a>
+      <a href="mailto:support@notemark.shop">Support</a>
       <a href="https://github.com/arvindkumar-k/NoteMark-releases/releases">Releases</a>
       <a href="https://distractedjourney.ca/">Distracted Journey</a>
     </nav>
