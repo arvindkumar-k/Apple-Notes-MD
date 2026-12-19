@@ -13,6 +13,8 @@ public enum SlashAction: Equatable, Sendable {
     case expandAll
     case emojiPicker
     case template(noteID: String)
+    /// Puts ‼️ / ❗️ / 🔽 at the start of the line (nil clears it).
+    case priority(Priority?)
 }
 
 public struct SlashCommand: Equatable, Sendable, Identifiable {
@@ -56,6 +58,10 @@ public enum SlashCatalog {
         .init(id: "callout-success", title: "Success Callout", subtitle: "✅", symbol: "checkmark.seal", keywords: ["callout", "done"], action: .callout("✅")),
         .init(id: "emoji", title: "Emoji", subtitle: ":name", symbol: "face.smiling", keywords: ["emoji", "smiley"], action: .emojiPicker),
         .init(id: "link", title: "Link to Note", subtitle: ">>", symbol: "link", keywords: ["note", "backlink", "wiki"], action: .linkNote),
+        .init(id: "priority-high", title: "High Priority", subtitle: "‼️  ⌃⌘1", symbol: "exclamationmark.2", keywords: ["important", "urgent", "priority"], action: .priority(.high)),
+        .init(id: "priority-medium", title: "Medium Priority", subtitle: "❗️  ⌃⌘2", symbol: "exclamationmark", keywords: ["important", "priority"], action: .priority(.medium)),
+        .init(id: "priority-low", title: "Low Priority", subtitle: "🔽  ⌃⌘3", symbol: "arrow.down.circle", keywords: ["less", "important", "priority"], action: .priority(.low)),
+        .init(id: "priority-clear", title: "Clear Priority", subtitle: "⌃⌘0", symbol: "xmark.circle", keywords: ["priority", "remove"], action: .priority(nil)),
         .init(id: "date", title: "Today's Date", subtitle: "Insert the date", symbol: "calendar", keywords: ["today"], action: .insertDate),
         .init(id: "time", title: "Current Time", subtitle: "Insert the time", symbol: "clock", keywords: ["now"], action: .insertTime),
     ]

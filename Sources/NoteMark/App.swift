@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             waitForAccessibility()
         }
         HealthMonitor.shared.start()
+        CheatSheetHUD.shared.start()
         NotesLibrary.shared.refreshTemplates()
 
         if !Prefs.didShowWelcome && Permissions.accessibility {

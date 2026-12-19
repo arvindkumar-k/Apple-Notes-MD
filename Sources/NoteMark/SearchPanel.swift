@@ -3,7 +3,7 @@ import SwiftUI
 import NoteMarkCore
 
 struct ResultRow: Identifiable, Equatable {
-    enum Kind: Equatable { case note, folder, tag, command(String) }
+    enum Kind: Equatable { case note, folder, tag, command(String), createNote(String) }
 
     let id: String      // Notes note or folder id, "#tag", or "cmd:…"
     let title: String
@@ -17,6 +17,7 @@ struct ResultRow: Identifiable, Equatable {
         case .folder: return "folder"
         case .tag: return "number"
         case .command: return "command"
+        case .createNote: return "square.and.pencil"
         }
     }
 }
@@ -109,8 +110,21 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         panel.orderOut(nil)
         if let app = previousApp, !app.isTerminated {
             app.activate()
+            // Back in Notes, put the caret in the note rather than the note list.
+            if app.bundleIdentifier == NotesBridge.bundleID { Self.focusNoteSoon() }
         }
         previousApp = nil
+    }
+
+    /// Focuses the open note's body once Notes is frontmost again.
+    static func focusNoteSoon(caretAtEnd: Bool = false, delays: [UInt64] = [120, 300, 700]) {
+        Task { @MainActor in
+            for ms in delays {
+                try? await Task.sleep(nanoseconds: ms * 1_000_000)
+                guard NotesBridge.shared.isNotesFrontmost else { continue }
+                if NotesBridge.shared.focusNoteBody(caretAtEnd: caretAtEnd) { return }
+            }
+        }
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -143,8 +157,25 @@ final class SearchPanel: NSObject, NSWindowDelegate {
     private func filter() {
         switch model.mode {
         case .search:
-            let hits = NoteSearch.search(NotesLibrary.shared.cachedNotes, query: model.query)
-            model.rows = hits.prefix(200).map { ResultRow(id: $0.note.id, title: $0.note.title, snippets: $0.snippets) }
+            let notes = NotesLibrary.shared.cachedNotes
+            let hits = NoteSearch.search(notes, query: model.query)
+            var rows = hits.prefix(200).map { ResultRow(id: $0.note.id, title: $0.note.title, snippets: $0.snippets) }
+            // Last row: make a note titled with what was typed.
+            let title = model.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !title.isEmpty && !notes.contains(where: { $0.title.caseInsensitiveCompare(title) == .orderedSame }) {
+                rows.append(ResultRow(id: "new:" + title, title: "Create note “\(title)”", snippets: [],
+                                      kind: .createNote(title), subtitle: "New Note"))
+            }
+            model.rows = rows
+            // Notes' own tags are only readable from its database.
+            let wantsTags = NoteSearch.words(in: model.query).contains { $0.count > 1 && $0.hasPrefix("#") }
+            if wantsTags && hits.isEmpty && !BacklinkStore.hasFullDiskAccess {
+                model.message = Self.tagHint
+                model.showFullDiskButton = true
+            } else if model.message == Self.tagHint {
+                model.message = nil
+                model.showFullDiskButton = false
+            }
         case .palette:
             model.rows = paletteRows()
         case .backlinks:
@@ -153,6 +184,8 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         }
         model.selected = min(model.selected, max(model.rows.count - 1, 0))
     }
+
+    private static let tagHint = "To search Notes' own #tags, allow Full Disk Access for NoteMark (Notes keeps tags in its database, not in the note text)."
 
     // MARK: Jump palette (⌘J)
 
@@ -202,7 +235,8 @@ final class SearchPanel: NSObject, NSWindowDelegate {
             let s = Palette.score(t.tag, query: q.hasPrefix("#") ? String(q.dropFirst()) : q)
             if s > 0 { rows.append((s * 10 + (q.hasPrefix("#") ? 8 : 0), 300, ResultRow(id: "#" + t.tag, title: "#" + t.tag, snippets: [], kind: .tag, subtitle: "\(t.count) notes"))) }
         }
-        let commands: [(String, String)] = [("search", "Search Notes"), ("backlinks", "Show Backlinks"), ("settings", "NoteMark Settings"), ("cheatsheet", "Markdown Cheat Sheet")]
+        var commands: [(String, String)] = [("newnote", "New Note"), ("search", "Search Notes"), ("backlinks", "Show Backlinks"), ("settings", "NoteMark Settings"), ("cheatsheet", "Markdown Cheat Sheet")]
+        for p in Priority.allCases { commands.append(("priority\(p.rawValue)", "\(p.marker) \(p.name) items")) }
         for c in commands {
             let s = Palette.score(c.1, query: q)
             if s > 0 { rows.append((s * 10 - 1, 400, ResultRow(id: "cmd:" + c.0, title: c.1, snippets: [], kind: .command(c.0), subtitle: "Command"))) }
@@ -265,6 +299,15 @@ final class SearchPanel: NSObject, NSWindowDelegate {
             hide()
             Self.remember(noteID: row.id)
             NotesLibrary.shared.show(noteID: row.id)
+            Self.focusNoteSoon(delays: [300, 600, 1000])
+        case .createNote(let title):
+            previousApp = nil
+            hide()
+            NotesLibrary.shared.createNote(title: title) { id in
+                if let id { Self.remember(noteID: id) } else { NSSound.beep() }
+                Self.focusNoteSoon(caretAtEnd: true, delays: [200, 500, 900])
+                NotesLibrary.shared.refreshIndex()
+            }
         case .folder:
             previousApp = nil
             hide()
@@ -277,6 +320,19 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         case .command(let c):
             switch c {
             case "search": model.query = ""; showSearch()
+            case "newnote":
+                let title = model.query.lowercased().hasPrefix("new") ? "" : model.query
+                previousApp = nil; hide()
+                NotesLibrary.shared.createNote(title: title.isEmpty ? "New Note" : title) { _ in
+                    Self.focusNoteSoon(caretAtEnd: true, delays: [200, 500, 900])
+                }
+            case let c where c.hasPrefix("priority"):
+                if let p = Int(c.dropFirst("priority".count)).flatMap(Priority.init(rawValue:)) {
+                    model.mode = .search
+                    model.heading = "Search Notes"
+                    model.query = p.searchToken
+                    filter()
+                }
             case "backlinks": showBacklinks()
             case "settings": previousApp = nil; hide(); NoteMarkMain.delegate?.openSettings(.general)
             case "cheatsheet": previousApp = nil; hide(); NoteMarkMain.delegate?.openSettings(.cheatSheet)
@@ -351,9 +407,9 @@ struct SearchView: View {
             }
             Rectangle().fill(Theme.line).frame(height: 1)
             HStack {
-                Text(model.mode == .search ? "\(model.rows.count) notes" : model.mode == .palette ? "\(model.rows.count) results" : "\(model.rows.count) backlinks")
+                Text(model.mode == .search ? "\(model.rows.filter { $0.kind == .note }.count) notes" : model.mode == .palette ? "\(model.rows.count) results" : "\(model.rows.count) backlinks")
                 Spacer()
-                Text("↩ open   ↑↓ move   esc close")
+                Text("↩ open   ↑↓ move   esc back to note")
             }
             .font(Theme.mono)
             .foregroundStyle(Theme.muted)

@@ -32,6 +32,10 @@ enum Prefs {
         get { bool("searchShortcuts", default: true) }
         set { d.set(newValue, forKey: "searchShortcuts") }
     }
+    static var holdCommandCheatSheet: Bool {
+        get { bool("holdCommandCheatSheet", default: true) }
+        set { d.set(newValue, forKey: "holdCommandCheatSheet") }
+    }
     static var emoji: Bool {
         get { bool("emoji", default: true) }
         set { d.set(newValue, forKey: "emoji") }

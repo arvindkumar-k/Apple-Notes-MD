@@ -54,7 +54,13 @@ final class NotesLibrary: @unchecked Sendable {
                 let names = Self.strings(d.atIndex(2))
                 let texts = Self.strings(d.atIndex(3))
                 let count = min(ids.count, names.count, texts.count)
-                let notes = (0..<count).map { NoteRecord(id: ids[$0], title: names[$0], text: texts[$0]) }
+                // Notes keeps its own tags outside the note text, so AppleScript's
+                // plaintext usually lacks them. Read them from the database when allowed.
+                let tags = BacklinkStore.hasFullDiskAccess ? BacklinkStore.tagsByNote() : [:]
+                let notes = (0..<count).map { i -> NoteRecord in
+                    let pk = Backlinks.primaryKey(fromNoteID: ids[i])
+                    return NoteRecord(id: ids[i], title: names[i], text: texts[i], tags: pk.flatMap { tags[$0] } ?? [])
+                }
                 self.lock.lock(); self._notes = notes; self.lock.unlock()
             } catch {
                 errorMessage = "\(error)"
@@ -134,6 +140,34 @@ final class NotesLibrary: @unchecked Sendable {
                 activate
             end tell
             """)
+        }
+    }
+
+    /// Makes a note whose first line is `title`, in the folder of the note open
+    /// in Notes (or the default folder), and opens it. Calls back with its id.
+    func createNote(title: String, completion: (@MainActor (String?) -> Void)? = nil) {
+        let escaped = title.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        let body = "<div><h1>\(escaped)</h1></div><div><br></div>"
+        queue.async {
+            let d = try? self.run("""
+            tell application "Notes"
+                set theFolder to missing value
+                try
+                    set theFolder to container of item 1 of (get selection)
+                end try
+                if theFolder is missing value or (name of theFolder) is "Recently Deleted" then
+                    set theFolder to default folder of default account
+                end if
+                set theNote to make new note at theFolder with properties {body:\(Self.quote(body))}
+                show theNote
+                activate
+                return id of theNote
+            end tell
+            """)
+            let id = d?.stringValue
+            if id == nil { Log.write("createNote failed") }
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion?(id) } }
         }
     }
 

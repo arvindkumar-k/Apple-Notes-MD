@@ -62,11 +62,41 @@ final class MarkdownController {
                 HotKey(keyCode: kVK_ANSI_S, modifiers: cmdKey) { SearchPanel.shared.showSearch() },
                 HotKey(keyCode: kVK_ANSI_R, modifiers: cmdKey) { SearchPanel.shared.showBacklinks() },
                 HotKey(keyCode: kVK_ANSI_J, modifiers: cmdKey) { SearchPanel.shared.showPalette() },
+                // ⌃⌘1/2/3 mark the line ‼️ / ❗️ / 🔽 (same key again removes it), ⌃⌘0 clears.
+                HotKey(keyCode: kVK_ANSI_1, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.high) },
+                HotKey(keyCode: kVK_ANSI_2, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.medium) },
+                HotKey(keyCode: kVK_ANSI_3, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(.low) },
+                HotKey(keyCode: kVK_ANSI_0, modifiers: cmdKey | controlKey) { MarkdownController.shared.setPriority(nil) },
             ]
         } else if !want && !notesShortcuts.isEmpty {
             notesShortcuts.forEach { $0.unregister() }
             notesShortcuts.removeAll()
         }
+    }
+
+    // MARK: Priority markers
+
+    /// Puts ‼️ / ❗️ / 🔽 at the start of the line with the caret, or removes it.
+    func setPriority(_ priority: Priority?) {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false; refreshSnapshot() }
+        applyPriority(priority)
+    }
+
+    private func applyPriority(_ priority: Priority?) {
+        guard let state = bridge.textState() else { NSSound.beep(); return }
+        let caret = min(state.selection.location, state.text.length)
+        let lineRange = state.text.lineRange(for: NSRange(location: caret, length: 0))
+        var line = state.text.substring(with: lineRange)
+        if line.hasSuffix("\n") { line.removeLast() }
+        let edit = Priority.edit(line: line, to: priority)
+        guard edit.range.length > 0 || !edit.replacement.isEmpty else { return }
+        let target = NSRange(location: lineRange.location + edit.range.location, length: edit.range.length)
+        bridge.replace(target, with: edit.replacement, in: state.element)
+        let delta = (edit.replacement as NSString).length - edit.range.length
+        let newCaret = caret >= target.upperBound ? caret + delta : max(target.location, min(caret, target.location + (edit.replacement as NSString).length))
+        bridge.select(NSRange(location: max(0, newCaret), length: state.selection.length), in: state.element)
     }
 
     // MARK: Notes notifications
@@ -371,7 +401,20 @@ final class MarkdownController {
         case .template(let noteID):
             guard let html = await NotesLibrary.shared.body(ofNote: noteID) else { NSSound.beep(); return }
             let expanded = MarkdownRules.expandTemplate(html)
-            bridge.paste(html: expanded, plain: expanded)
+            // Without a charset the pasteboard reads the HTML as Latin-1 and
+            // emoji come out as "ðŸ˜ƒ".
+            bridge.paste(html: TemplateHTML.pasteable(expanded), plain: Self.plainText(fromHTML: expanded))
+        case .priority(let p):
+            applyPriority(p)
         }
+    }
+
+    /// The text of an HTML fragment, for the pasteboard's plain-text flavour.
+    static func plainText(fromHTML html: String) -> String {
+        let data = Data(TemplateHTML.pasteable(html).utf8)
+        let attr = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.html,
+                                                                 .characterEncoding: String.Encoding.utf8.rawValue],
+                                           documentAttributes: nil)
+        return attr?.string ?? html
     }
 }
