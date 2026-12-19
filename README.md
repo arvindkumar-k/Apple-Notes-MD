@@ -85,7 +85,7 @@ Ad-hoc signed builds get a new signature every time you rebuild, so macOS forget
 
 ### Releasing updates
 
-Check for Updates reads the GitHub "latest release" API for this repository (set `UPDATE_FEED_URL` to change it). Publish a release whose tag is the version (for example `v0.2.0`) and attach the DMG. The repository has to be public for other people's copies to see it.
+Check for Updates reads the GitHub "latest release" API of the public, binaries-only repo [arvindkumar-k/NoteMark-releases](https://github.com/arvindkumar-k/NoteMark-releases) (set `UPDATE_FEED_URL` to change it). This source repo is private, so publish releases there, not here: tag the version (for example `v0.2.0`) and attach the DMG. Copies older than 0.1.3 still read this repo's feed and stop seeing updates once it is private.
 
 ## How it works
 
